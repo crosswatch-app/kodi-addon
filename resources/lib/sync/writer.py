@@ -26,7 +26,7 @@ from resources.lib.log import get_logger, log_timing
 from resources.lib.media import strip_credentials
 from resources.lib.sync.clock import kodi_to_utc, utc_to_kodi
 from resources.lib.sync.constants import OWN_WRITE_TICKS
-from resources.lib.sync.items import JsonRpc, Library, LibraryRow, RowKey, tokens
+from resources.lib.sync.items import JsonRpc, Library, LibraryRow, RowKey, is_server_backed, tokens
 from resources.lib.sync.ownership import OwnersOf
 from resources.lib.sync.record import Batch, ItemState, PendingWrite, RecordStore, Seen, merge
 from resources.lib.sync.rules import kodi_fields, rule_met
@@ -177,11 +177,15 @@ def restore_copies(kodi: JsonRpc, own: OwnWrites, kodi_id: int, before: tuple[in
     return True
 
 
-def read_row(kodi: JsonRpc, row: RowKey, shows: Mapping[int, Mapping[str, Any]]) -> LibraryRow | None:
-    """The row at this Kodi id now, or None when it's gone or is no longer the same file."""
+def read_row(
+    kodi: JsonRpc, row: RowKey, shows: Mapping[int, Mapping[str, Any]], *, server_art: bool = False
+) -> LibraryRow | None:
+    """The row at this Kodi id now, or None when it's gone or is no longer the same file.
+    `server_art` reads its artwork too, to tell a media server add-on's row (is_server_backed)."""
     method, id_field, result_key = _DETAILS[row.kind]
+    properties = _ROW_PROPERTIES[row.kind]
     try:
-        details = kodi.jsonrpc(method, {id_field: row.kodi_id, "properties": _ROW_PROPERTIES[row.kind]})
+        details = kodi.jsonrpc(method, {id_field: row.kodi_id, "properties": [*properties, "art"] if server_art else properties})
     except Exception:
         return None
     raw = details.get(result_key)
@@ -191,12 +195,19 @@ def read_row(kodi: JsonRpc, row: RowKey, shows: Mapping[int, Mapping[str, Any]])
     if file != row.file:
         # SQLite reuses the highest id: the same id may now be another item.
         return None
-    converted = {**raw, "file": file}
+    # Artwork only tells server rows apart, and PlexKodiConnect's carries the Plex token.
+    converted = {**{k: v for k, v in raw.items() if k != "art"}, "file": file}
     for name in ("lastplayed", "dateadded"):
         converted[name] = kodi_to_utc(str(raw.get(name) or ""))
     show_id = (int(raw.get("tvshowid") or 0) or None) if row.kind == "episodes" else None
     show = shows.get(show_id) if show_id is not None else None
-    return LibraryRow(key=row, tokens=tuple(tokens(row.kind, converted, show)), raw=converted, show_kodi_id=show_id)
+    return LibraryRow(
+        key=row,
+        tokens=tuple(tokens(row.kind, converted, show)),
+        raw=converted,
+        show_kodi_id=show_id,
+        server_backed=is_server_backed(file, raw.get("art")),
+    )
 
 
 # -- the writer ---------------------------------------------------------------------------

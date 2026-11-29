@@ -5,6 +5,7 @@ from typing import Any
 
 from resources.lib import paths
 from resources.lib.config import KEY_BASE_URL, KEY_SYNC_ENABLED, KEY_SYNC_REQUEST, KEY_TOKEN, read_settings
+from resources.lib.kodi import KodiRpcError
 from resources.lib.models import Viewer
 from resources.lib.storage import JsonViewerStore
 from resources.lib.sync import items, screens
@@ -13,7 +14,6 @@ from resources.lib.sync.files import StartedFile, StatusFile, read_requests, rea
 from resources.lib.sync.items import Library, LibraryRow, RowKey
 from resources.lib.sync.record import RecordStore
 from resources.lib.sync.reply import connection_id
-from resources.lib.sync.server_maps import ServerRows
 from resources.lib.ui.sync_setup import SetupResult
 from resources.lib.ui.sync_status import SEND_RATINGS
 from tests.fakes import FakeKodi
@@ -212,11 +212,10 @@ def test_an_incomplete_library_read_says_so(tmp_path, monkeypatch):
     assert kodi.sync_setup_requests == [] and kodi.ok_calls
 
 
-def test_rows_a_media_server_add_on_maps_are_left_out_of_the_counts(tmp_path, monkeypatch):
+def test_with_a_media_server_add_on_the_read_asks_for_artwork_and_warns(tmp_path, monkeypatch):
     kodi = _kodi(tmp_path)
     JsonViewerStore(paths.viewers_path(kodi)).save([Viewer(name="Anna", sync_id="kv-a")])
-    mapped: frozenset[tuple[items.ItemKind, int]] = frozenset({("movies", 1)})
-    monkeypatch.setattr(screens, "read_server_rows", lambda k: ServerRows(mapped))
+    kodi.rpc_handlers["Addons.GetAddonDetails"] = lambda p: {"addon": {"addonid": p["addonid"], "enabled": False}}
     seen: dict = {}
 
     def read(*args, **kwargs):
@@ -225,16 +224,30 @@ def test_rows_a_media_server_add_on_maps_are_left_out_of_the_counts(tmp_path, mo
 
     monkeypatch.setattr(screens, "read_library", read)
     _run(kodi, None)
-    assert seen["server_rows"] == mapped and kodi.sync_setup_requests
+    assert seen["server_art"] is True
+    [request] = kodi.sync_setup_requests
+    assert kodi.localised(screens.SERVER_ADDON_WARNING) in request.warnings
 
 
-def test_a_media_server_map_that_cannot_be_read_says_so(tmp_path, monkeypatch):
+def test_without_a_media_server_add_on_no_artwork_and_no_warning(tmp_path, monkeypatch):
     kodi = _kodi(tmp_path)
     JsonViewerStore(paths.viewers_path(kodi)).save([Viewer(name="Anna", sync_id="kv-a")])
-    monkeypatch.setattr(screens, "read_server_rows", lambda k: ServerRows(frozenset(), ("plex.db",)))
-    _run(kodi, SetupResult(start=True))
-    assert kodi.sync_setup_requests == [] and kodi.busy_calls == [True, False]
-    assert kodi.ok_calls == [(f"#{screens.HEADING}", f"#{screens.SERVER_MAP_UNREADABLE}")]
+
+    def missing(p):
+        raise KodiRpcError("Addons.GetAddonDetails", {"code": -32602, "message": "Invalid params."})
+
+    kodi.rpc_handlers["Addons.GetAddonDetails"] = missing
+    seen: dict = {}
+
+    def read(*args, **kwargs):
+        seen.update(kwargs)
+        return Library("L1", [], [], {}, [], True)
+
+    monkeypatch.setattr(screens, "read_library", read)
+    _run(kodi, None)
+    assert seen["server_art"] is False
+    [request] = kodi.sync_setup_requests
+    assert kodi.localised(screens.SERVER_ADDON_WARNING) not in request.warnings
 
 
 def test_a_failed_started_file_write_is_not_reported_as_started(tmp_path, monkeypatch):
@@ -285,7 +298,6 @@ def test_status_lines_per_state():
         ("waiting", ""): (f"#{screens.WAIT_CROSSWATCH}", "busy"),
         ("waiting", "not_sync_device"): (f"#{screens.WAIT_CROSSWATCH}", "busy"),
         ("waiting", "no_viewers"): (f"#{screens.WAIT_NO_VIEWERS}", "busy"),
-        ("waiting", "server_map"): (f"#{screens.WAIT_SERVER_MAP}", "busy"),
         ("stopped", "record_missing"): (f"#{screens.STOP_RECORD}", "stopped"),
         ("stopped", "unauthorized"): (f"#{screens.STOP_TOKEN}", "stopped"),
         ("stopped", "no_sync"): (f"#{screens.STOP_NO_SYNC}", "stopped"),

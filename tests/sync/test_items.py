@@ -6,6 +6,7 @@ _tokens, _identity and _keep_show_ids (dev build sha256:59d8cfbb...) on these in
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import quote
 
 import pytest
 
@@ -132,9 +133,48 @@ def test_keep_show_ids_matches_cw() -> None:
     }
 
 
+def _art(url: str) -> str:
+    """An artwork URL as JSON-RPC returns it (TextureUtils GetWrappedImageURL)."""
+    return "image://" + quote(url, safe="") + "/"
+
+
+PLEX_POSTER = _art("http://10.0.0.5:32400/photo/:/transcode?width=1920&height=1920&minSize=1&upscale=0"
+                   "&url=%2Flibrary%2Fmetadata%2F123%2Fthumb%2F1700000000&X-Plex-Token=secret")  # fmt: skip
+JELLYFIN_POSTER = _art("http://jf.lan:8096/Items/0123456789abcdef0123456789abcdef/Images/Primary/0?Format=original")
+OWN_POSTER = _art("smb://nas/movies/Fight Club (1999)/poster.jpg")
+
+
 def test_server_backed() -> None:
     assert items.is_server_backed("plugin://plugin.video.plexkodiconnect/movies/1")
     assert not items.is_server_backed("smb://nas/movies/x.mkv")
+
+
+def test_artwork_from_a_media_server_marks_a_direct_path_row_server_backed() -> None:
+    assert items.is_server_backed("smb://nas/m/x.mkv", {"poster": PLEX_POSTER, "fanart": OWN_POSTER})
+    assert items.is_server_backed("/media/m/x.mkv", {"thumb": JELLYFIN_POSTER})
+    # Behind a reverse proxy with a base path.
+    assert items.is_server_backed("x.mkv", {"thumb": _art("https://h/jellyfin/Items/0123456789ABCDEF0123456789ABCDEF/Images/Backdrop/0")})
+    assert items.is_server_backed("x.mkv", {"tvshow.poster": JELLYFIN_POSTER})
+
+
+def test_the_households_own_artwork_is_not_a_media_server() -> None:
+    assert not items.is_server_backed("smb://nas/m/x.mkv", {"poster": OWN_POSTER, "icon": "image://DefaultVideo.png/"})
+    assert not items.is_server_backed("x.mkv", {"poster": _art("https://image.tmdb.org/t/p/original/a.jpg")})
+    assert not items.is_server_backed("x.mkv", {})
+    assert not items.is_server_backed("x.mkv", None)
+    # Emby's ids are numbers, and a Plex URL without a library item is not PlexKodiConnect's.
+    assert not items.is_server_backed("x.mkv", {"poster": _art("http://e:8096/emby/Items/123/Images/Primary")})
+    assert not items.is_server_backed("x.mkv", {"poster": _art("http://p:32400/photo/:/transcode?url=https%3A%2F%2Fx")})
+
+
+def test_set_artwork_does_not_mark_a_row() -> None:
+    # A set can hold the household's own films beside a server add-on's.
+    assert not items.is_server_backed("smb://nas/m/x.mkv", {"poster": OWN_POSTER, "set.poster": PLEX_POSTER})
+
+
+def test_odd_artwork_values_are_ignored() -> None:
+    assert not items.is_server_backed("x.mkv", {"poster": 5, "fanart": "", "thumb": "image://%zz/"})
+    assert not items.is_server_backed("x.mkv", ["poster"])  # type: ignore[arg-type]
 
 
 def test_episode_properties_have_no_year() -> None:
@@ -166,11 +206,11 @@ def _read(
     may_continue: Any = lambda: True,
     page: int = 500,
     previous: Any = None,
-    server_rows: frozenset[tuple[items.ItemKind, int]] = frozenset(),
+    server_art: bool = True,
 ) -> Library | None:
     kodi = FakeKodi(rpc_handlers=lib.handlers())
     return read_library(kodi, "lib1", may_continue=may_continue, previous_shows=previous or {}, to_utc=_utc, page=page,
-                        server_rows=server_rows)  # fmt: skip
+                        server_art=server_art)  # fmt: skip
 
 
 def test_read_library_rows_tokens_and_keys() -> None:
@@ -194,17 +234,35 @@ def test_read_library_skips_server_backed() -> None:
     assert library.complete
 
 
-def test_rows_a_media_server_add_on_maps_are_server_backed_whatever_their_path() -> None:
-    library = _read(_library(), server_rows=frozenset({("movies", 1), ("episodes", 10)}))
+def test_rows_with_media_server_artwork_are_server_backed_whatever_their_path() -> None:
+    lib = _library()
+    lib.row("movies", 1)["art"] = {"poster": PLEX_POSTER}
+    lib.row("episodes", 10)["art"] = {"thumb": JELLYFIN_POSTER}
+    library = _read(lib)
     assert library is not None and library.complete
     assert library.movies == [] and library.episodes == []
     assert library.server_backed == frozenset({("movies", 1), ("movies", 2), ("episodes", 10)})
 
 
-def test_a_mapped_id_the_library_does_not_hold_is_not_server_backed() -> None:
-    library = _read(_library(), server_rows=frozenset({("movies", 99), ("episodes", 1)}))
-    assert library is not None
-    assert library.server_backed == frozenset({("movies", 2)})
+def test_without_a_media_server_add_on_artwork_is_not_read() -> None:
+    lib = _library()
+    lib.row("movies", 1)["art"] = {"poster": PLEX_POSTER}
+    asked: list[list[str]] = []
+    handlers = lib.handlers()
+    movies = handlers["VideoLibrary.GetMovies"]
+    handlers["VideoLibrary.GetMovies"] = lambda params: (asked.append(list(params.get("properties") or [])), movies(params))[1]
+    kodi = FakeKodi(rpc_handlers=handlers)
+    library = read_library(kodi, "lib1", may_continue=lambda: True, previous_shows={}, to_utc=_utc, server_art=False)
+    assert library is not None and [r.key.kodi_id for r in library.movies] == [1]
+    assert all("art" not in props for props in asked)
+
+
+def test_artwork_never_stays_on_a_row() -> None:
+    # PlexKodiConnect's artwork URLs carry the household's Plex token.
+    lib = _library()
+    lib.row("movies", 1)["art"] = {"poster": OWN_POSTER}
+    library = _read(lib)
+    assert library is not None and all("art" not in r.raw for r in [*library.movies, *library.episodes])
 
 
 def test_read_library_strips_files_and_sources() -> None:

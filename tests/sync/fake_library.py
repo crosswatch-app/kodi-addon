@@ -219,4 +219,5 @@ def _defaults() -> dict[str, Any]:
         "userrating": 0,
         "resume": {"position": 0.0, "total": 0.0},
         "dateadded": "2026-01-01 10:00:00",
+        "art": {},
     }

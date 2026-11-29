@@ -14,10 +14,13 @@ Log events: none; callers log what a read produced.
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping, MutableMapping
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
+from urllib.parse import parse_qs, unquote, urlsplit
 
+from resources.lib.kodi import KodiRpcError
 from resources.lib.media import strip_credentials
 
 ItemKind = Literal["movies", "episodes"]
@@ -138,13 +141,64 @@ def keep_show_ids(new_shows: MutableMapping[int, dict[str, Any]], old_shows: Map
             new_shows[key] = {**row, "uniqueid": dict(old.get("uniqueid") or {})}
 
 
-def is_server_backed(file: str) -> bool:
+def is_server_backed(file: str, art: Mapping[str, Any] | None = None) -> bool:
     """Rows a media server add-on owns and rewrites, which sync must leave alone.
 
-    Covers plugin:// paths. Rows a server add-on manages through direct paths have ordinary
-    file paths; read_library takes those from the add-on's own map (server_maps.py).
+    plugin:// paths are its add-on mode. With direct paths (PlexKodiConnect) or native mode
+    (Jellyfin for Kodi) the row holds an ordinary file path, and its ids and tags are the
+    household's own kind too; only its artwork, which both point at their server, tells it
+    apart over JSON-RPC. Their own lists of items are files in Kodi's database folder, which
+    an add-on may not read.
     """
-    return file.startswith(PLUGIN_PREFIX)
+    if file.startswith(PLUGIN_PREFIX):
+        return True
+    if not isinstance(art, Mapping):
+        return False
+    # A set's artwork is shared: a set can hold the household's own films beside the add-on's.
+    return any(_server_image(value) for key, value in art.items() if not str(key).startswith("set."))
+
+
+# The media server add-ons whose direct-path rows only their artwork tells apart.
+SERVER_ADDONS = ("plugin.video.plexkodiconnect", "plugin.video.jellyfin")
+
+
+def server_addon_installed(kodi: JsonRpc) -> bool:
+    """Whether a library read must ask for artwork. A disabled add-on counts: enabled again,
+    it takes its rows back. When Kodi can't say, artwork is read rather than risk a row."""
+    for addon_id in SERVER_ADDONS:
+        try:
+            details = kodi.jsonrpc("Addons.GetAddonDetails", {"addonid": addon_id})
+        except KodiRpcError:
+            # Kodi's answer for an add-on it doesn't have.
+            continue
+        except Exception:
+            return True
+        if isinstance(details.get("addon"), dict):
+            return True
+    return False
+
+
+# Jellyfin for Kodi: "<server>/Items/<id>/Images/<type>/..." with the item's 32-hex id
+# (helper/api.py get_artwork), under the server's base path when it has one. Emby's ids are
+# numbers, so its URLs don't match.
+_JELLYFIN_IMAGE = re.compile(r"/Items/[0-9a-f]{32}/Images/", re.IGNORECASE)
+# PlexKodiConnect: "<server>/photo/:/transcode?...&url=/library/metadata/..." for the art it
+# syncs (plex_api/artwork.py one_artwork), its "Sync Plex artwork" setting on, the default.
+_PLEX_TRANSCODE = "/photo/:/transcode"
+
+
+def _server_image(value: Any) -> bool:
+    if not isinstance(value, str) or not value.startswith("image://"):
+        return False
+    try:
+        parts = urlsplit(unquote(value[len("image://") :].rstrip("/")))
+    except ValueError:
+        return False
+    if _JELLYFIN_IMAGE.search(parts.path):
+        return True
+    if not parts.path.endswith(_PLEX_TRANSCODE):
+        return False
+    return any(url.startswith("/library/") for url in parse_qs(parts.query).get("url", []))
 
 
 @dataclass(frozen=True)
@@ -161,6 +215,8 @@ class LibraryRow:
     tokens: tuple[str, ...]
     raw: dict[str, Any]
     show_kodi_id: int | None
+    # A media server add-on's row (is_server_backed), read since the last library read.
+    server_backed: bool = False
 
 
 @dataclass
@@ -174,6 +230,8 @@ class Library:
     # Rows left out because a media server add-on owns them, so a play-count change Kodi
     # announces for one is never taken for a person's mark.
     server_backed: frozenset[tuple[ItemKind, int]] = frozenset()
+    # Whether the read asked for artwork: a row read again later asks the same.
+    server_art: bool = True
 
 
 _METHODS: dict[str, tuple[str, str, str]] = {
@@ -236,12 +294,12 @@ def read_library(
     previous_shows: Mapping[int, Mapping[str, Any]],
     to_utc: Callable[[str], str],
     page: int = 500,
-    server_rows: frozenset[tuple[ItemKind, int]] = frozenset(),
+    server_art: bool = True,
 ) -> Library | None:
     """Read the whole video library, or None when `may_continue` turns False mid-read.
 
-    `server_rows` are the rows a media server add-on maps through direct paths
-    (server_maps.py): server-backed like plugin:// rows, whatever their path.
+    `server_art` asks for each row's artwork, to find a media server add-on's direct-path
+    rows (is_server_backed); without such an add-on installed it is a large read for nothing.
 
     `complete` is False when the library changed under the read. Kodi pages with LIMIT and
     no ORDER BY (VideoDatabase.cpp GetMoviesByWhere), so on a library another box writes to,
@@ -258,27 +316,21 @@ def read_library(
         server_backed: set[tuple[ItemKind, int]] = set()
         reads: tuple[tuple[ItemKind, list[str]], ...] = (("movies", MOVIE_PROPERTIES), ("episodes", EPISODE_PROPERTIES))
         for kind, properties in reads:
-            raws, held = pages(kodi, kind, properties, page, may_continue)
+            raws, held = pages(kodi, kind, [*properties, "art"] if server_art else properties, page, may_continue)
             if not may_continue():
                 raise Stopped
             id_field = _METHODS[kind][2]
             seen_ids = {int(r[id_field]) for r in raws if id_field in r}
             complete = complete and held and seen_ids == _ids(kodi, kind)
-            mapped = {int(r[id_field]) for r in raws if id_field in r and (kind, int(r[id_field])) in server_rows}
-            lists[kind] = [
-                row
-                for raw in raws
-                if (row := _row(kind, raw, library_id, tvshows, to_utc)) is not None and row.key.kodi_id not in mapped
-            ]
+            lists[kind] = [row for raw in raws if (row := _row(kind, raw, library_id, tvshows, to_utc)) is not None]
             if kind == "episodes":
                 # A show added under the read: its episodes would get title tokens instead of
                 # the show's ids, and CrossWatch refuses an episode whose show row is missing.
                 complete = complete and all(r.show_kodi_id in tvshows for r in lists[kind])
-            server_backed |= {(kind, kodi_id) for kodi_id in mapped}
             server_backed |= {
                 (kind, int(raw[id_field]))
                 for raw in raws
-                if id_field in raw and is_server_backed(strip_credentials(str(raw.get("file") or "")))
+                if id_field in raw and is_server_backed(strip_credentials(str(raw.get("file") or "")), raw.get("art"))
             }
         sources = _sources(kodi)
     except Stopped:
@@ -291,6 +343,7 @@ def read_library(
         sources=sources,
         complete=complete,
         server_backed=frozenset(server_backed),
+        server_art=server_art,
     )
 
 
@@ -305,9 +358,10 @@ def _row(
     if id_field not in raw:
         return None
     file = strip_credentials(str(raw.get("file") or ""))
-    if is_server_backed(file):
+    if is_server_backed(file, raw.get("art")):
         return None
-    row = _convert_dates({**raw, "file": file}, to_utc)
+    # Artwork only tells server rows apart, and PlexKodiConnect's carries the Plex token.
+    row = _convert_dates({**{k: v for k, v in raw.items() if k != "art"}, "file": file}, to_utc)
     show_kodi_id: int | None = None
     show: Mapping[str, Any] | None = None
     if kind == "episodes":
