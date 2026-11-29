@@ -16,8 +16,6 @@ RATING_SCAN_SECONDS = 300
 # starting the pair run for 1800 s; the run itself has no bound, so this is a heuristic.
 SETTLE_SECONDS = 2400
 BACKOFF_SECONDS = (5, 15, 60, 300, 900)
-# A media server add-on's map that couldn't be read is tried again after this long.
-SERVER_MAP_RETRY_SECONDS = 60
 # A connect in progress has no socket for SyncClient.cancel() to shut down, so it alone gets
 # a timeout short enough to fit Kodi's exit window; the request and reply keep the full one.
 CONNECT_TIMEOUT_SECONDS = 2.0

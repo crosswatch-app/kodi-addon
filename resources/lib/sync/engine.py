@@ -63,7 +63,15 @@ from resources.lib.sync.files import (
     update_started,
     write_status,
 )
-from resources.lib.sync.items import ItemKind, Library, LibraryRow, RowKey, is_server_backed, read_library
+from resources.lib.sync.items import (
+    ItemKind,
+    Library,
+    LibraryRow,
+    RowKey,
+    is_server_backed,
+    read_library,
+    server_addon_installed,
+)
 from resources.lib.sync.library_id import library_id, profile_has_own_database
 from resources.lib.sync.local import FileIndex
 from resources.lib.sync.manual import (
@@ -82,7 +90,6 @@ from resources.lib.sync.rating_scan import FoundRating, rating_scan
 from resources.lib.sync.record import Batch, Carried, Entry, PendingWrite, RecordMissing, RecordStore, merge
 from resources.lib.sync.reply import PingTicket, SyncReply, connection_id
 from resources.lib.sync.rows import ViewerRows, viewer_rows
-from resources.lib.sync.server_maps import read_server_rows
 from resources.lib.sync.settings import SyncSettings
 from resources.lib.sync.upload import UploadBody, UploadTooLarge, deltas, full_parts
 from resources.lib.sync.writer import OwnWrites, Writer, in_flight_rows, read_row, seen_of
@@ -640,19 +647,15 @@ class SyncEngine:
         last library read didn't have goes to the back of the inbox and waits for a read.
 
         A mark on a row a media server add-on manages is left out, not counted as dropped. The
-        add-on's map is read again here: the service thread knows only the last library read's
-        server rows, so a mark from before the first read, or on a row the add-on added since,
-        would otherwise reach the record. A map that can't be read holds the drain.
+        row read here tells it too: the service thread knows only the last library read's server
+        rows, so a mark from before the first read, or on a row the add-on added since, would
+        otherwise reach the record.
         """
         store, library = self._store, self.library
         if store is None or library is None:
             self._state = replace(self._state, inbox_waiting=False)
             return
-        maps = read_server_rows(self._kodi)
-        if maps.unreadable:
-            self._state = plan.on_server_map(self._state, unreadable=True, now=self._clock())
-            return
-        server = maps.rows | library.server_backed
+        server = library.server_backed
         records = self._inbox.pending(DRAIN_BATCH)
         applied_upto = store.inbox_applied()
         owners = self._owners(library)
@@ -729,7 +732,7 @@ class SyncEngine:
         if fresh is None:
             _log.info("sync.drain.dropped", kind=record.kind, kodi_id=record.kodi_id, reason="other_item")
             return "dropped"
-        if is_server_backed(fresh.key.file):
+        if fresh.server_backed:
             # Added by the server add-on since the last read: the service thread had no file
             # for the row, so only the fresh read tells.
             _log.debug("sync.drain.server_backed", kind=record.kind, kodi_id=record.kodi_id)
@@ -772,7 +775,8 @@ class SyncEngine:
         if not isinstance(details, dict):
             raise _Gone
         current = strip_credentials(str(details.get("file") or ""))
-        row = read_row(self._kodi, RowKey(library.library_id, kind, kodi_id, current), library.tvshows)
+        row = read_row(self._kodi, RowKey(library.library_id, kind, kodi_id, current), library.tvshows,
+                       server_art=library.server_art)  # fmt: skip
         if row is None:
             raise _Gone
         if not file or file == current:
@@ -999,19 +1003,13 @@ class SyncEngine:
         assert store is not None
         previous = self.library
         generation = self._files.generation()
-        maps = read_server_rows(self._kodi)
-        # A map that can't be read leaves its add-on's rows unknown: no read counts until one
-        # gets it, and the last read's rows, server-backed ones included, stay as they were.
-        self._state = plan.on_server_map(self._state, unreadable=bool(maps.unreadable), now=self._clock())
-        if maps.unreadable:
-            return None
         library = read_library(
             self._kodi,
             library_id(self._kodi),
             may_continue=lambda: not self._interrupted(),
             previous_shows=previous.tvshows if previous is not None else {},
             to_utc=kodi_to_utc,
-            server_rows=maps.rows,
+            server_art=server_addon_installed(self._kodi),
         )
         if library is None:
             return None
@@ -1494,16 +1492,11 @@ class SyncEngine:
         owners. The rating is stored as the row's Seen and pending rating writes for the item
         are dropped in every case, so neither the scan nor the writer takes it for anything
         else. A row Kodi can't answer about now stays for the next step. As in the drain, the
-        media server add-ons' maps are read again, so a row an add-on added since the last
-        read (direct paths look like any file) is left to it; a map that can't be read keeps
-        the writes."""
+        row read here tells a media server add-on's row, so one it added since the last read
+        (direct paths look like any file) is left to it."""
         if not self.rating_writes:
             return
-        maps = read_server_rows(self._kodi)
-        if maps.unreadable:
-            self._state = plan.on_server_map(self._state, unreadable=True, now=self._clock())
-            return
-        server = maps.rows | library.server_backed
+        server = library.server_backed
         writes, self.rating_writes = self.rating_writes, []
         owners_of_row = self._owners(library)
         for write in writes:
@@ -1518,7 +1511,7 @@ class SyncEngine:
             except Exception:
                 self.rating_writes.append(write)
                 continue
-            if row is None or (kind, kodi_id) in server or is_server_backed(row.key.file):
+            if row is None or (kind, kodi_id) in server or row.server_backed:
                 # A media server add-on's item: it syncs that item with its server itself.
                 continue
             batch = Batch()

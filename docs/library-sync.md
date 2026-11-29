@@ -240,12 +240,12 @@ as watched. See [Settings](settings.md#library-sync) for each, with its default.
   they write is sent as the owner's history. The setup screen warns when Trakt for Kodi is
   installed.
 - **Media server add-ons.** Items PlexKodiConnect or Jellyfin for Kodi put in the library are
-  left out, with add-on paths (`plugin://`) and with direct paths: for direct paths, the add-on's
-  own list of its items (`plex.db` or `jellyfin.db`, next to Kodi's library) says which they are.
-  Your server add-on keeps syncing them with your server. That list is used only with Kodi's own
-  library file; with an `advancedsettings.xml` that gives the video database another name or
-  folder, direct-path items are synced like any other. Emby for Kodi is left out in add-on mode
-  only; items it adds with direct paths are synced like any other.
+  left out, so your server add-on keeps syncing them with your server. With add-on paths
+  (`plugin://`) the path says so. With direct paths the item's artwork does: both add-ons point
+  it at your server. The setup screen warns when either add-on is installed. With
+  PlexKodiConnect's "Sync Plex artwork from the PMS" turned off, or with artwork you replaced
+  by hand, a direct-path item can't be told apart and is synced like any other. Emby for Kodi
+  is left out in add-on mode only; items it adds with direct paths are synced like any other.
 - **Shared items at the first Start** go up empty, not with what Kodi shows. A watch that exists
   only in Kodi, on no service, stays unknown to the services.
 - **Resume points** are written only for items with one owner: Kodi holds one per file.

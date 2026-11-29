@@ -4,10 +4,12 @@ import os
 import sqlite3
 import threading
 from dataclasses import replace
+from urllib.parse import quote
 
 import pytest
 
 from resources.lib.config import Settings
+from resources.lib.kodi import KodiRpcError
 from resources.lib.media import clean_ids
 from resources.lib.models import Viewer
 from resources.lib.playlist_index import PlaylistIndex
@@ -18,7 +20,6 @@ from resources.lib.sync.constants import (
     BACKOFF_SECONDS,
     DAILY_FULL_SECONDS,
     QUEUE_FALLBACK_SECONDS,
-    SERVER_MAP_RETRY_SECONDS,
     STATUS_FIGURES_SECONDS,
 )
 from resources.lib.sync.engine import DRAIN_BATCH, IDLE_SECONDS, SyncEngine, SyncPaths
@@ -689,22 +690,18 @@ def test_status_carries_the_figures_for_the_status_screen(tmp_path):
     assert status.unowned_titles == [] and status.unreadable_playlists == []
 
 
-def _plex_map(database, *movies: int) -> None:
-    database.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(database / "plex.db")
-    con.execute("CREATE TABLE movie(plex_id INTEGER PRIMARY KEY, kodi_id INTEGER)")
-    con.execute("CREATE TABLE episode(plex_id INTEGER PRIMARY KEY, kodi_id INTEGER)")
-    con.executemany("INSERT INTO movie(kodi_id) VALUES (?)", [(m,) for m in movies])
-    con.commit()
-    con.close()
+JELLYFIN_ART = {"poster": "image://" + quote("http://jf:8096/Items/0123456789abcdef0123456789abcdef/Images/Primary/0", safe="") + "/"}
+
+
+def _jellyfin_installed(rig: Rig) -> None:
+    rig.kodi.rpc_handlers["Addons.GetAddonDetails"] = lambda params: {"addon": {"addonid": params["addonid"]}}
 
 
 def test_a_mark_on_a_row_the_server_add_on_added_since_the_last_read_is_left_out(tmp_path):
     rig = Rig(tmp_path)
-    rig.kodi.root = str(tmp_path / "kodi")
-    rig.kodi.rpc_handlers["Addons.GetAddonDetails"] = lambda params: {"addon": {"addonid": params["addonid"]}}
+    _jellyfin_installed(rig)
     rig.ready()  # the last read knew no server rows
-    _plex_map(tmp_path / "kodi" / "database", 3)
+    rig.lib.row("movies", 3)["art"] = JELLYFIN_ART
     rig.lib.row("movies", 3)["playcount"] = 1
     rig.mark()
     rig.engine.step()
@@ -740,10 +737,9 @@ def test_a_rating_window_write_on_a_plugin_row_is_left_out(tmp_path):
 
 def test_a_rating_window_write_on_a_row_the_server_add_on_added_since_the_last_read_is_left_out(tmp_path):
     rig = Rig(tmp_path)
-    rig.kodi.root = str(tmp_path / "kodi")
-    rig.kodi.rpc_handlers["Addons.GetAddonDetails"] = lambda params: {"addon": {"addonid": params["addonid"]}}
+    _jellyfin_installed(rig)
     rig.ready()  # the last read knew no server rows
-    _plex_map(tmp_path / "kodi" / "database", 3)
+    rig.lib.row("movies", 3)["art"] = JELLYFIN_ART
     rig.lib.row("movies", 3)["userrating"] = 8
     rig.engine.on_rating_written("movie", 3, 8, ("kv-a",))
     rig.engine.step()
@@ -751,58 +747,29 @@ def test_a_rating_window_write_on_a_row_the_server_add_on_added_since_the_last_r
     assert store is not None and rig.engine.rating_writes == [] and store.entries("kv-a") == []
 
 
-def test_an_unreadable_server_map_keeps_the_rating_window_writes(tmp_path):
+def test_a_library_read_leaves_out_rows_with_media_server_artwork(tmp_path):
     rig = Rig(tmp_path)
-    rig.kodi.root = str(tmp_path / "kodi")
-    rig.kodi.rpc_handlers["Addons.GetAddonDetails"] = lambda params: {"addon": {"addonid": params["addonid"]}}
+    _jellyfin_installed(rig)
+    rig.lib.row("movies", 3)["art"] = JELLYFIN_ART
     rig.ready()
-    (tmp_path / "kodi" / "database").mkdir(parents=True)
-    (tmp_path / "kodi" / "database" / "plex.db").write_bytes(b"damaged" * 100)
-    rig.lib.row("movies", 3)["userrating"] = 8
-    rig.engine.on_rating_written("movie", 3, 8, ("kv-a",))
-    rig.engine.step()
-    store = rig.engine._store
-    assert store is not None and store.entries("kv-a") == []
-    assert len(rig.engine.rating_writes) == 1 and rig.engine.state.server_map_unreadable
+    library = rig.engine._read_library()
+    assert library is not None and 3 not in {r.key.kodi_id for r in library.movies}
+    assert ("movie", 3) in rig.engine.server_backed_rows
 
 
-def test_an_unreadable_server_map_holds_the_drain(tmp_path):
+def test_without_a_media_server_add_on_no_artwork_is_read(tmp_path):
     rig = Rig(tmp_path)
-    rig.kodi.root = str(tmp_path / "kodi")
-    rig.kodi.rpc_handlers["Addons.GetAddonDetails"] = lambda params: {"addon": {"addonid": params["addonid"]}}
+
+    def not_installed(params):
+        raise KodiRpcError("Addons.GetAddonDetails", {"code": -32602, "message": "Invalid params."})
+
+    rig.kodi.rpc_handlers["Addons.GetAddonDetails"] = not_installed
+    rig.lib.row("movies", 3)["art"] = JELLYFIN_ART
     rig.ready()
-    (tmp_path / "kodi" / "database").mkdir(parents=True)
-    (tmp_path / "kodi" / "database" / "plex.db").write_bytes(b"damaged" * 100)
-    rig.mark()
-    rig.engine.step()
-    assert len(rig.inbox.pending()) == 1 and rig.engine.state.server_map_unreadable
-    assert rig.engine.state.inbox_waiting
-
-
-def test_an_unreadable_server_map_holds_kodi_side_work_until_it_reads(tmp_path):
-    rig = Rig(tmp_path)
-    rig.kodi.root = str(tmp_path / "kodi")
-    database = tmp_path / "kodi" / "database"
-    database.mkdir(parents=True)
-    rig.kodi.rpc_handlers["Addons.GetAddonDetails"] = lambda params: {"addon": {"addonid": params["addonid"]}}
-    (database / "plex.db").write_bytes(b"damaged" * 100)
-    rig.ready()
-    rig.mark()
-    assert rig.engine._read_library() is None
-    rig.engine.step()
-    assert len(rig.inbox.pending()) == 1 and rig.engine.state.inbox_waiting
-    status = read_status(rig.paths.status)
-    assert status is not None and (status.state, status.reason) == ("waiting", "server_map")
-
-    (database / "plex.db").unlink()
-    _plex_map(database, 3)
-    rig.engine.step()
-    assert len(rig.inbox.pending()) == 1, "nothing before the retry is due"
-    rig.clock.now += SERVER_MAP_RETRY_SECONDS
-    rig.engine.step()
-    assert not rig.engine.state.server_map_unreadable
-    library = rig.engine.library
-    assert library is not None and library.movies == [] and rig.engine.server_backed_rows == {("movie", 3)}
+    library = rig.engine._read_library()
+    assert library is not None and 3 in {r.key.kodi_id for r in library.movies}
+    asked = [p for m, p in rig.kodi.calls if m.startswith("VideoLibrary.Get") and "art" in (p.get("properties") or [])]
+    assert asked == []
 
 
 def test_status_names_unreadable_playlists_and_recounts_on_a_new_index(tmp_path):
