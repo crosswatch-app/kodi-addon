@@ -1,6 +1,31 @@
 CrossWatch for Kodi Changelog
 =============================
 
+v1.1.5 (2026-11-29)
+-------------------
+Improvements:
+  - Changed: library sync no longer reads PlexKodiConnect's plex.db
+    or Jellyfin for Kodi's jellyfin.db in Kodi's database folder to
+    find their direct-path items; an add-on may not read another
+    add-on's files (review of xbmc/repo-scripts#2996). server_maps.py
+    and library_id.default_sqlite_folder are gone. is_server_backed
+    also takes the row's artwork: a Jellyfin /Items/<32-hex>/Images/
+    URL, or a PlexKodiConnect /photo/:/transcode URL for a /library/
+    item, marks the row; set.* artwork does not. read_library and
+    read_row ask for "art" only while either add-on is installed
+    (items.server_addon_installed) and drop it from the row once
+    checked, since PlexKodiConnect's URLs carry the Plex token.
+  - The setup screen warns when PlexKodiConnect or Jellyfin for Kodi
+    is installed (#30245). A direct-path PlexKodiConnect item with
+    "Sync Plex artwork from the PMS" off, or with artwork replaced by
+    hand, is synced like any other.
+
+Internal:
+  - Removed the server_map wait state (plan.on_server_map,
+    SERVER_MAP_RETRY_SECONDS) and strings #30243 and #30244: no item
+    list is read any more, so none can be unreadable.
+  - The test CrossWatch is pinned to v0.15.0 (#94).
+
 v1.1.4 (2026-11-27)
 -------------------
 Bug Fixes:
