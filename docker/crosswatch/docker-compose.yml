@@ -8,8 +8,8 @@
 # change under us on the next pull. Bump it deliberately.
 services:
   crosswatch-test:
-    # CrossWatch v0.13.6. v0.13.5 was the first release that sends people (contract 1.6).
-    image: ghcr.io/cenodude/crosswatch@sha256:c5f4b0cce00a5451339b48efae14aaed89e8c26c3b565fc184a320170b678db5
+    # CrossWatch v0.15.0, the first release with library sync.
+    image: ghcr.io/cenodude/crosswatch@sha256:15c04b9d8d0ade335bd9233441a00fd31a483128179cc07e0074fffcbeffe63f
     container_name: crosswatch-test
     ports:
       - "127.0.0.1:${CROSSWATCH_TEST_PORT:-8787}:8787"
