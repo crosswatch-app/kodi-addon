@@ -14,7 +14,9 @@ required-imports = ["from __future__ import annotations"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--cov=resources/lib --cov-report=term-missing"
+# -n auto spreads the suite over every core (pytest-xdist); pass -n 0 to run it in one
+# process, for a debugger or a single quick test.
+addopts = "-n auto --cov=resources/lib --cov-report=term-missing"
 
 [tool.coverage.run]
 source = ["resources/lib"]
