@@ -5,7 +5,7 @@
 #
 # uv leaves out every version published after <cutoff>. Choose it so nothing in the lock
 # is less than 48 hours old, freshly published versions being where compromised releases
-# surface; 2026-11-16T00:00:00Z for the current pins.
+# surface; 2026-11-21T00:00:00Z for the current pins.
 #
 # CI installs from requirements-dev.lock with --require-hashes, so the transitive closure
 # is fixed too. Neither file is packaged into the addon zip.
