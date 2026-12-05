@@ -360,7 +360,9 @@ def test_rating_window_equal_to_record_is_nothing_new():
 def test_older_rating_assignment_keeps_a_newer_person_rating(store):
     [out] = _rate({}, 8, owners=("kv-a", "kv-b"))
     assert isinstance(out, ToAssign)
-    newer = replace(_entry(), key="k", state=ItemState(rating=Rating(value=3)), unsent={"ratings": "2026-11-20T12:00:00Z"})
+    newer = replace(
+        _entry(), key="k", state=ItemState(rating=Rating(value=3)), unsent={"ratings": "2026-11-20T12:00:00Z"}
+    )
     store.commit(Batch(entries={"kv-a": [newer]}))
     assert _assign(out.assignment, ["kv-a"], store).entries == {}
 

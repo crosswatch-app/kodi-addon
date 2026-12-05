@@ -200,7 +200,13 @@ def test_an_entry_stored_under_the_url_and_token_fingerprint_is_dropped_once(tmp
             {
                 "version": 1,
                 "entries": [
-                    {"event_id": "e-1", "kind": "stop", "body": _body("e-1"), "stored_at": clocks.wall, "fingerprint": legacy}
+                    {
+                        "event_id": "e-1",
+                        "kind": "stop",
+                        "body": _body("e-1"),
+                        "stored_at": clocks.wall,
+                        "fingerprint": legacy,
+                    }
                 ],
             }
         )
@@ -264,7 +270,10 @@ def test_a_corrupt_file_is_set_aside_not_overwritten(tmp_path, clocks, lines):
         {"version": 1},
         {"version": 1, "entries": {}},
         {"version": 1, "entries": [{"event_id": "e-1"}]},
-        {"version": 1, "entries": [{"event_id": "e-1", "kind": "stop", "body": [], "stored_at": 1.0, "fingerprint": "x"}]},
+        {
+            "version": 1,
+            "entries": [{"event_id": "e-1", "kind": "stop", "body": [], "stored_at": 1.0, "fingerprint": "x"}],
+        },
     ],
 )
 def test_a_file_of_the_wrong_shape_is_treated_as_corrupt(tmp_path, clocks, document):

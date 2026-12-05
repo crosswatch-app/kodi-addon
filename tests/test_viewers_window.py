@@ -17,8 +17,12 @@ HEAD_Q = PanelLine("Profiles", heading=True)
 
 def _request(rows=(), more="and %s more") -> ViewersRequest:
     return ViewersRequest(
-        heading="Viewers", count="2 viewers", rows=tuple(rows), more=more,
-        route_ok="CrossWatch route", route_missing="No CrossWatch route",
+        heading="Viewers",
+        count="2 viewers",
+        rows=tuple(rows),
+        more=more,
+        route_ok="CrossWatch route",
+        route_missing="No CrossWatch route",
     )
 
 

@@ -83,7 +83,10 @@ def test_entries_lists_every_remembered_answer(tmp_path):
 
 def test_malformed_entries_are_skipped_rather_than_raising(tmp_path):
     path = tmp_path / "prompts.json"
-    path.write_text(json.dumps({"a": [], "b": "anna", "c": {"viewers": "x"}, "d": {"viewers": ["anna"], "year": "y"}}), encoding="utf-8")
+    path.write_text(
+        json.dumps({"a": [], "b": "anna", "c": {"viewers": "x"}, "d": {"viewers": ["anna"], "year": "y"}}),
+        encoding="utf-8",
+    )
     assert PromptMemory(str(path)).entries() == {"d": RememberedAnswer(viewers=("anna",))}
 
 
@@ -127,10 +130,13 @@ def _memory(tmp_path, data):
 
 
 def test_rename_viewer_moves_every_answer_to_the_new_name(tmp_path):
-    memory, path = _memory(tmp_path, {
-        "show:tvdb:1": {"viewers": ["anna", "bob"], "title": "A", "year": 2020},
-        "show:tvdb:2": {"viewers": ["bob"], "title": "B", "year": None},
-    })
+    memory, path = _memory(
+        tmp_path,
+        {
+            "show:tvdb:1": {"viewers": ["anna", "bob"], "title": "A", "year": 2020},
+            "show:tvdb:2": {"viewers": ["bob"], "title": "B", "year": None},
+        },
+    )
     assert memory.rename_viewer("anna", "annie") == 1
     data = json.loads(path.read_text())
     assert data["show:tvdb:1"] == {"viewers": ["annie", "bob"], "title": "A", "year": 2020}
@@ -217,9 +223,7 @@ def test_an_unlinked_viewer_is_written_without_a_person_id(tmp_path):
 
 def test_a_blank_or_odd_person_id_reads_as_unlinked(tmp_path):
     path = tmp_path / "viewers.json"
-    path.write_text(
-        json.dumps([{"name": "a", "person_id": ""}, {"name": "b", "person_id": 7}])
-    )
+    path.write_text(json.dumps([{"name": "a", "person_id": ""}, {"name": "b", "person_id": 7}]))
     assert [v.person_id for v in JsonViewerStore(str(path)).viewers()] == [None, None]
 
 

@@ -117,8 +117,6 @@ def test_picked_drops_a_ticked_key_with_no_row():
     assert picked(ROWS, {"a", "gone"}) == ("a",)
 
 
-
-
 def test_the_list_reopens_on_its_key():
     assert start_index(ROWS, ListState(position=0, key="g")) == 2
 

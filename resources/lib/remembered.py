@@ -57,6 +57,7 @@ REMEMBERED_SLOTS = 15
 # (viewer, playlist) pairs whose playlist holds a show, by answer key.
 Covers = Dict[str, Tuple[Tuple[str, str], ...]]
 
+
 class Show(NamedTuple):
     title: str
     year: int | None
@@ -150,7 +151,9 @@ def _row(
     gone = False
     if key.startswith(LIBRARY_KEY_PREFIX):
         # Trusted only while the show at that id is still the one answered for.
-        changeable = answer.title is not None and (found is None or (answer.title, answer.year) == (found.title, found.year))
+        changeable = answer.title is not None and (
+            found is None or (answer.title, answer.year) == (found.title, found.year)
+        )
         gone = changeable and found is None and library is not None
     elif found is not None:
         title = found.title or title
@@ -197,7 +200,9 @@ def _panel_lines(
         lines.append(PanelLine(kodi.localised(REMEMBERED_COVERED_BY), heading=True))
         template = kodi.localised(REMEMBERED_PLAYLIST_OF)
         # replace rather than %: a translation that drops a placeholder must not raise.
-        lines.extend(PanelLine(template.replace("%s", viewer, 1).replace("%s", playlist, 1)) for viewer, playlist in covered)
+        lines.extend(
+            PanelLine(template.replace("%s", viewer, 1).replace("%s", playlist, 1)) for viewer, playlist in covered
+        )
     if gone:
         lines.append(PanelLine(kodi.localised(REMEMBERED_NOT_IN_LIBRARY_HEAD), heading=True))
         lines.append(PanelLine(kodi.localised(REMEMBERED_GONE), warn=True))

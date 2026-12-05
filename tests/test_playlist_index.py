@@ -155,7 +155,9 @@ def _mixed_kodi(bad: set[str], members: dict[str, list[dict]]):
 
 def test_one_unreadable_playlist_does_not_cost_the_other_viewer_their_index():
     """The whole point. Before this, anna's rename took bob's identity down with it."""
-    kodi = _mixed_kodi({"Anna TV"}, {"Anna TV": [{"id": 42, "type": "tvshow"}], "Bob TV": [{"id": 7, "type": "tvshow"}]})
+    kodi = _mixed_kodi(
+        {"Anna TV"}, {"Anna TV": [{"id": 42, "type": "tvshow"}], "Bob TV": [{"id": 7, "type": "tvshow"}]}
+    )
     index = _build(kodi, [ANNA, BOB]).result()
     assert index is not None
     assert index.viewers_for("tvshow", 7) == ("bob",)
@@ -195,7 +197,8 @@ def test_the_healthy_playlists_are_still_expanded_after_one_fails():
     kodi = _mixed_kodi({"Anna TV"}, {"Bob TV": [{"id": 7, "type": "tvshow"}]})
     plain = kodi.rpc_handlers["Files.GetDirectory"]
     kodi.rpc_handlers["Files.GetDirectory"] = lambda params: (
-        seen.append(params["directory"].rsplit("/", 1)[-1]), plain(params)
+        seen.append(params["directory"].rsplit("/", 1)[-1]),
+        plain(params),
     )[1]
     _build(kodi, [ANNA, BOB])
     assert "Bob TV.xsp" in seen
@@ -214,6 +217,7 @@ def test_an_expansion_that_raises_degrades_the_owner_rather_than_the_build():
     It is handled the same way: the viewers holding that playlist lose their membership for
     this build, and the index is still published for everyone else.
     """
+
     def directory(params):
         raise RuntimeError("database is locked")
 
@@ -245,6 +249,7 @@ def test_viewers_with_no_playlists_build_an_empty_index_immediately():
 
 
 # --- who covers a show (the Remembered answers screen) -------------------------------
+
 
 def test_owners_name_each_viewer_and_playlist_holding_a_show():
     bob = Viewer(name="bob", playlists=("Shared",))

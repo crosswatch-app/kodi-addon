@@ -36,7 +36,13 @@ START = ListState()
 # What VideoLibrary.GetTVShows returns: one show with a scraper id, one without.
 LIBRARY = {
     "tvshows": [
-        {"tvshowid": 1, "title": "Alpha", "year": 2008, "uniqueid": {"tvdb": "100"}, "art": {"poster": "image://alpha/"}},
+        {
+            "tvshowid": 1,
+            "title": "Alpha",
+            "year": 2008,
+            "uniqueid": {"tvdb": "100"},
+            "art": {"poster": "image://alpha/"},
+        },
         {"tvshowid": 42, "title": "No Ids", "year": 2020, "uniqueid": {}, "art": {}},
     ]
 }
@@ -46,7 +52,9 @@ class ScriptedKodi(FakeKodi):
     """Answers each window from a queue, in the order the screen opens them."""
 
     def __init__(self, windows=(), answers=(), confirms=(), library=None) -> None:
-        super().__init__(rpc_handlers={"VideoLibrary.GetTVShows": lambda params: LIBRARY if library is None else library})
+        super().__init__(
+            rpc_handlers={"VideoLibrary.GetTVShows": lambda params: LIBRARY if library is None else library}
+        )
         self.remembered_window_results = list(windows)
         self.answers = list(answers)
         self.confirms = list(confirms)
@@ -500,7 +508,11 @@ def test_a_rows_panel_and_flags_ride_on_its_list_row(memory):
 
 
 def test_a_not_stable_answer_shows_no_poster_of_the_show_now_at_its_id(memory):
-    library = {"tvshows": [{"tvshowid": 42, "title": "No Ids", "year": 2020, "uniqueid": {}, "art": {"poster": "image://other/"}}]}
+    library = {
+        "tvshows": [
+            {"tvshowid": 42, "title": "No Ids", "year": 2020, "uniqueid": {}, "art": {"poster": "image://other/"}}
+        ]
+    }
     memory.remember("tvshow:42", ("anna",), title="Old Name", year=2019)
     row = _lines(memory, ScriptedKodi(library=library))["tvshow:42"]
     assert not row.changeable and row.thumb == ""

@@ -26,7 +26,15 @@ SUN = chr(0x2600) + chr(0xFE0F)
 
 @pytest.mark.parametrize(
     ("name", "key"),
-    [("Dad", "dad"), ("  Anna B. ", "annab"), ("john_doe-99", "johndoe99"), ("", ""), ("!!!", ""), ("Zoë", "zoë"), (WANG, WANG)],
+    [
+        ("Dad", "dad"),
+        ("  Anna B. ", "annab"),
+        ("john_doe-99", "johndoe99"),
+        ("", ""),
+        ("!!!", ""),
+        ("Zoë", "zoë"),
+        (WANG, WANG),
+    ],
 )
 def test_crosswatch_name_is_crosswatchs_own_comparison(name, key):
     assert crosswatch_name(name) == key

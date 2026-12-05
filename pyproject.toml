@@ -17,6 +17,9 @@ testpaths = ["tests"]
 # -n auto spreads the suite over every core (pytest-xdist); pass -n 0 to run it in one
 # process, for a debugger or a single quick test.
 addopts = "-n auto --cov=resources/lib --cov-report=term-missing"
+# A warning fails the run, so a deprecation shows up before the Python upgrade that removes
+# the API, and an unclosed file is caught where it is opened.
+filterwarnings = ["error"]
 
 [tool.coverage.run]
 source = ["resources/lib"]

@@ -16,6 +16,7 @@ A new window needs a scene (tests/test_screenshot_scenes.py fails without one), 
 of this script recaptures every window, new or changed. Needs ImageMagick (import, convert)
 and Estuary as the active skin, so the committed images share one look.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -58,7 +59,9 @@ def default_rpc() -> str:
     """JSON-RPC URL on the web server port set in the rig's guisettings.xml."""
     port = DEFAULT_WEBSERVER_PORT
     try:
-        node = ElementTree.parse(KODI_DATA / "userdata" / "guisettings.xml").find(".//setting[@id='services.webserverport']")
+        node = ElementTree.parse(KODI_DATA / "userdata" / "guisettings.xml").find(
+            ".//setting[@id='services.webserverport']"
+        )
     except (OSError, ElementTree.ParseError):
         node = None
     text = (node.text or "").strip() if node is not None else ""
@@ -151,8 +154,11 @@ def pick_many(url: str, kind: str, folder: str, count: int) -> list[dict]:
     result = rpc(url, method, {"properties": ["title", "year", "art", "file"]})
     items = (result.get(key) or []) if isinstance(result, dict) else []
     usable = [
-        i for i in items
-        if folder in str(i.get("file") or "") and str(i.get("title") or "")[:1].isalnum() and (i.get("art") or {}).get("poster")
+        i
+        for i in items
+        if folder in str(i.get("file") or "")
+        and str(i.get("title") or "")[:1].isalnum()
+        and (i.get("art") or {}).get("poster")
     ]
     chosen = sorted(random.sample(usable, min(count, len(usable))), key=lambda i: str(i["title"]).casefold())
     return [{"title": i["title"], "year": i.get("year") or None, "poster": i["art"]["poster"]} for i in chosen]

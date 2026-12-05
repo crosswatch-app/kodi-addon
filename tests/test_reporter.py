@@ -233,16 +233,21 @@ def test_rated_routes_are_logged_and_count_as_delivered(lines, reporter_factory)
     assert any("reporter.rated" in line and "routes=2" in line and "failed=1" in line for line in lines)
 
 
-@pytest.mark.parametrize(("body", "level"), [
-    (b'{"ok": true, "ignored": false, "rated": [{"id": "R1", "sink": "trakt", "ok": false}]}', logmod.WARNING),
-    (b'{"ok": true, "ignored": false, "rated": [{"id": "R1", "sink": "trakt", "ok": true}]}', logmod.INFO),
-])
+@pytest.mark.parametrize(
+    ("body", "level"),
+    [
+        (b'{"ok": true, "ignored": false, "rated": [{"id": "R1", "sink": "trakt", "ok": false}]}', logmod.WARNING),
+        (b'{"ok": true, "ignored": false, "rated": [{"id": "R1", "sink": "trakt", "ok": true}]}', logmod.INFO),
+    ],
+)
 def test_a_rating_a_service_refused_is_a_warning(body, level, reporter_factory):
     """Routine lines reach a normal kodi.log only as warnings, and a refused rating needs the
     user to look at CrossWatch's log."""
     logmod.reset()
     levels: list[int] = []
-    logmod.configure(log_dir=None, debug=False, sink=lambda msg, lvl: levels.append(lvl) if "reporter.rated" in msg else None)
+    logmod.configure(
+        log_dir=None, debug=False, sink=lambda msg, lvl: levels.append(lvl) if "reporter.rated" in msg else None
+    )
     connection = FakeConnection(FakeResponse(200, body))
     reporter = reporter_factory("http://host/webhook/kodi", connection_factory=lambda *a, **k: connection)
     assert reporter.report(_event("rate"), DEVICE) is True
@@ -410,7 +415,9 @@ def test_a_4xx_is_never_retried(lines, reporter_factory):
     assert any("reporter.rejected" in line and "401" in line for line in lines)
 
 
-@pytest.mark.parametrize(("status", "body"), [(401, b"<html>Login</html>"), (403, b"<html>Forbidden</html>"), (302, b"")])
+@pytest.mark.parametrize(
+    ("status", "body"), [(401, b"<html>Login</html>"), (403, b"<html>Forbidden</html>"), (302, b"")]
+)
 def test_a_live_event_a_proxy_turns_away_is_not_retried(status, body, lines, reporter_factory):
     """Live events keep the no-retry rule for any 4xx, whoever sent it."""
     made: list[int] = []
@@ -509,9 +516,7 @@ def test_an_abort_during_the_backoff_stops_the_retry_immediately(lines, reporter
     def factory(*args, **kwargs):
         return FakeConnection(raises=OSError("refused"))
 
-    reporter = reporter_factory(
-        "http://host/hook?token=tok", connection_factory=factory, sleeper=lambda seconds: True
-    )
+    reporter = reporter_factory("http://host/hook?token=tok", connection_factory=factory, sleeper=lambda seconds: True)
     assert reporter.report(_event(), DEVICE) is False
     assert any("reporter.gave_up" in line and "aborted" in line for line in lines)
 
@@ -553,7 +558,9 @@ def test_the_token_is_sent_as_a_header(reporter_factory):
         captured["headers"] = headers or {}
 
     connection.request = request  # type: ignore[method-assign]
-    reporter_factory("http://host/hook?token=tok", connection_factory=lambda *a, **k: connection).report(_event(), DEVICE)
+    reporter_factory("http://host/hook?token=tok", connection_factory=lambda *a, **k: connection).report(
+        _event(), DEVICE
+    )
     assert captured["headers"]["X-CrossWatch-Token"] == "tok"
 
 
@@ -599,7 +606,9 @@ def test_no_token_means_no_token_header(reporter_factory):
         captured["headers"] = headers or {}
 
     connection.request = request  # type: ignore[method-assign]
-    reporter_factory("http://host/hook", token="", connection_factory=lambda *a, **k: connection).report(_event(), DEVICE)
+    reporter_factory("http://host/hook", token="", connection_factory=lambda *a, **k: connection).report(
+        _event(), DEVICE
+    )
     assert "X-CrossWatch-Token" not in captured["headers"]
 
 
@@ -649,9 +658,7 @@ def test_a_connection_opened_after_abort_uses_the_short_timeout():
         seen.append(timeout)
         return FakeConnection()
 
-    HttpReporter("http://host/hook", token="t", abort=abort, connection_factory=factory).report(
-        _event(), DEVICE
-    )
+    HttpReporter("http://host/hook", token="t", abort=abort, connection_factory=factory).report(_event(), DEVICE)
     assert seen == [SHUTDOWN_HTTP_TIMEOUT_SECONDS]
 
 
@@ -732,9 +739,7 @@ def test_a_caller_deadline_bounds_the_retry(reporter_factory):
         now[0] += seconds
         return False
 
-    reporter = reporter_factory(
-        "http://host/hook", connection_factory=factory, clock=lambda: now[0], sleeper=sleeper
-    )
+    reporter = reporter_factory("http://host/hook", connection_factory=factory, clock=lambda: now[0], sleeper=sleeper)
     assert reporter.report(_event(), DEVICE, deadline=30.0) is False
     assert attempts and max(attempts) <= 30.0
 
@@ -954,7 +959,9 @@ def test_a_completed_watch_is_on_disk_before_the_first_attempt(tmp_path):
             seen.append(store.pending())
             return True
 
-    queue = ReporterQueue(Checking(), DEVICE, abort=threading.Event(), outbox=OutboxLane(store, lambda b, k: "accepted"))
+    queue = ReporterQueue(
+        Checking(), DEVICE, abort=threading.Event(), outbox=OutboxLane(store, lambda b, k: "accepted")
+    )
     queue.submit(_watched())
     queue.stop(deadline=2.0)
     assert seen == [1]
@@ -962,7 +969,9 @@ def test_a_completed_watch_is_on_disk_before_the_first_attempt(tmp_path):
 
 def test_a_completed_watch_accepted_live_leaves_the_outbox(tmp_path):
     store = _store(tmp_path)
-    queue = ReporterQueue(LogReporter(), DEVICE, abort=threading.Event(), outbox=OutboxLane(store, lambda b, k: "accepted"))
+    queue = ReporterQueue(
+        LogReporter(), DEVICE, abort=threading.Event(), outbox=OutboxLane(store, lambda b, k: "accepted")
+    )
     queue.submit(_watched())
     queue.stop(deadline=2.0)
     assert store.pending() == 0
@@ -983,7 +992,13 @@ def test_a_completed_watch_that_fails_live_stays_in_the_outbox(tmp_path):
 
 def _rated(event_id: str = "r-1") -> PlaybackEvent:
     return replace(
-        _event("rate"), event_id=event_id, rating=8, viewers_source=None, position_ms=None, duration_ms=None, percent=None
+        _event("rate"),
+        event_id=event_id,
+        rating=8,
+        viewers_source=None,
+        position_ms=None,
+        duration_ms=None,
+        percent=None,
     )
 
 
@@ -996,7 +1011,9 @@ def test_a_rate_is_on_disk_before_the_first_attempt(tmp_path):
             seen.append(store.pending())
             return True
 
-    queue = ReporterQueue(Checking(), DEVICE, abort=threading.Event(), outbox=OutboxLane(store, lambda b, k: "accepted"))
+    queue = ReporterQueue(
+        Checking(), DEVICE, abort=threading.Event(), outbox=OutboxLane(store, lambda b, k: "accepted")
+    )
     queue.submit(_rated())
     queue.stop(deadline=2.0)
     assert seen == [1]
@@ -1044,7 +1061,9 @@ def test_a_rate_leaves_no_session_behind_in_the_latest_table():
 
 def test_any_other_event_is_never_stored(tmp_path):
     store = _store(tmp_path)
-    queue = ReporterQueue(LogReporter(), DEVICE, abort=threading.Event(), outbox=OutboxLane(store, lambda b, k: "accepted"))
+    queue = ReporterQueue(
+        LogReporter(), DEVICE, abort=threading.Event(), outbox=OutboxLane(store, lambda b, k: "accepted")
+    )
     queue.submit(_event("stop"))
     queue.submit(replace(_event("progress"), completes_watch=True))
     queue.stop(deadline=2.0)
@@ -1094,7 +1113,9 @@ def test_a_stop_delivered_live_is_not_marked_replayed(tmp_path):
             sent.append(build_payload(event, device))
             return True
 
-    queue = ReporterQueue(Recorder(), DEVICE, abort=threading.Event(), outbox=OutboxLane(_store(tmp_path), lambda b, k: "accepted"))
+    queue = ReporterQueue(
+        Recorder(), DEVICE, abort=threading.Event(), outbox=OutboxLane(_store(tmp_path), lambda b, k: "accepted")
+    )
     queue.submit(_watched())
     queue.stop(deadline=2.0)
     assert len(sent) == 1 and "replayed" not in sent[0]
@@ -1168,7 +1189,9 @@ def test_the_outbox_is_not_attempted_once_stopping(tmp_path):
     sent: list[dict] = []
     abort = threading.Event()
     abort.set()
-    queue = ReporterQueue(LogReporter(), DEVICE, abort=abort, outbox=OutboxLane(store, lambda b, k: sent.append(b) or "accepted"))
+    queue = ReporterQueue(
+        LogReporter(), DEVICE, abort=abort, outbox=OutboxLane(store, lambda b, k: sent.append(b) or "accepted")
+    )
     time.sleep(0.5)
     queue.stop(deadline=1.0)
     assert sent == []
@@ -1301,7 +1324,9 @@ def test_a_ping_reply_hands_its_route_facts_on(reporter_factory):
 
 def test_a_ping_reply_without_routes_hands_no_route_facts_on(reporter_factory):
     seen: list = []
-    reporter = reporter_factory("http://host/hook", connection_factory=_replying(b'{"ok": true}'), on_routes=seen.append)
+    reporter = reporter_factory(
+        "http://host/hook", connection_factory=_replying(b'{"ok": true}'), on_routes=seen.append
+    )
     assert reporter.report(PING, DEVICE) is True
     assert seen == []
 
@@ -1389,7 +1414,9 @@ def test_a_block_built_for_another_pairing_is_not_sent(reporter_factory, ticket)
     seen: list[tuple[Any, Any]] = []
     reporter = reporter_factory(
         "http://host/hook",
-        connection_factory=lambda *a, **k: _Recording(FakeResponse(200, b'{"ok": true, "library_sync": {"version": 1}}')),
+        connection_factory=lambda *a, **k: _Recording(
+            FakeResponse(200, b'{"ok": true, "library_sync": {"version": 1}}')
+        ),
         on_library_sync=lambda block, t: seen.append((block, t)),
     )
     assert reporter.report(replace(SYNC_PING, ticket=ticket), DEVICE) is True
@@ -1410,7 +1437,9 @@ def test_a_failing_sync_callback_does_not_fail_the_delivery(lines, reporter_fact
     def broken(block, ticket) -> None:
         raise RuntimeError("engine gone")
 
-    reporter = reporter_factory("http://host/hook", connection_factory=_replying(b'{"ok": true}'), on_library_sync=broken)
+    reporter = reporter_factory(
+        "http://host/hook", connection_factory=_replying(b'{"ok": true}'), on_library_sync=broken
+    )
     assert reporter.report(SYNC_PING, DEVICE) is True
     assert any("reporter.library_sync_not_noted" in line for line in lines)
 

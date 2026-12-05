@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from resources.lib import paths
 from resources.lib.config import Settings
@@ -35,7 +36,7 @@ def test_an_unset_device_id_is_generated_and_persisted(tmp_path):
     second = device_identity(FakeKodi(), Settings(device_name="Lounge"), path)
     assert first.id == second.id
     assert len(first.id) >= 16
-    assert json.loads(open(path, encoding="utf-8").read())["device_id"] == first.id
+    assert json.loads(Path(path).read_text(encoding="utf-8"))["device_id"] == first.id
 
 
 def test_two_installs_do_not_share_an_id(tmp_path):

@@ -30,7 +30,9 @@ def test_a_reply_without_routes_says_nothing():
 
 def test_malformed_route_entries_are_skipped():
     reply = {"routes": ["x", {"viewers": "anna"}, {"viewers": ["bob", 3, ""]}]}
-    assert parse_routes(reply, asked=("bob",)) == RouteFacts(count=2, accepted=frozenset({"bob"}), asked=frozenset({"bob"}))
+    assert parse_routes(reply, asked=("bob",)) == RouteFacts(
+        count=2, accepted=frozenset({"bob"}), asked=frozenset({"bob"})
+    )
 
 
 def test_the_store_keeps_no_route_labels(tmp_path):
@@ -69,16 +71,18 @@ def test_an_empty_people_list_is_empty():
 
 
 def test_people_keep_id_and_name_and_skip_what_is_malformed():
-    reply = {"people": [
-        {"id": "p-anna", "name": "Anna"},
-        {"id": "", "name": "Nobody"},
-        {"id": "p-x"},
-        {"id": 7, "name": "Seven"},
-        {"id": "p-blank", "name": "   "},
-        "Ben",
-        {"id": "p-anna", "name": "Anna again"},
-        {"id": "p-tom", "name": " Tom "},
-    ]}
+    reply = {
+        "people": [
+            {"id": "p-anna", "name": "Anna"},
+            {"id": "", "name": "Nobody"},
+            {"id": "p-x"},
+            {"id": 7, "name": "Seven"},
+            {"id": "p-blank", "name": "   "},
+            "Ben",
+            {"id": "p-anna", "name": "Anna again"},
+            {"id": "p-tom", "name": " Tom "},
+        ]
+    }
     assert parse_people(reply) == (Person("p-anna", "Anna"), Person("p-tom", "Tom"))
 
 

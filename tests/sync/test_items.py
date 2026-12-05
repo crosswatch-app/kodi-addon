@@ -3,6 +3,7 @@
 The expected values below were produced by running CrossWatch's own normalize_uniqueids,
 _tokens, _identity and _keep_show_ids (dev build sha256:59d8cfbb...) on these inputs.
 """
+
 from __future__ import annotations
 
 from typing import Any
@@ -153,7 +154,9 @@ def test_artwork_from_a_media_server_marks_a_direct_path_row_server_backed() -> 
     assert items.is_server_backed("smb://nas/m/x.mkv", {"poster": PLEX_POSTER, "fanart": OWN_POSTER})
     assert items.is_server_backed("/media/m/x.mkv", {"thumb": JELLYFIN_POSTER})
     # Behind a reverse proxy with a base path.
-    assert items.is_server_backed("x.mkv", {"thumb": _art("https://h/jellyfin/Items/0123456789ABCDEF0123456789ABCDEF/Images/Backdrop/0")})
+    assert items.is_server_backed(
+        "x.mkv", {"thumb": _art("https://h/jellyfin/Items/0123456789ABCDEF0123456789ABCDEF/Images/Backdrop/0")}
+    )
     assert items.is_server_backed("x.mkv", {"tvshow.poster": JELLYFIN_POSTER})
 
 
@@ -250,7 +253,10 @@ def test_without_a_media_server_add_on_artwork_is_not_read() -> None:
     asked: list[list[str]] = []
     handlers = lib.handlers()
     movies = handlers["VideoLibrary.GetMovies"]
-    handlers["VideoLibrary.GetMovies"] = lambda params: (asked.append(list(params.get("properties") or [])), movies(params))[1]
+    handlers["VideoLibrary.GetMovies"] = lambda params: (
+        asked.append(list(params.get("properties") or [])),
+        movies(params),
+    )[1]
     kodi = FakeKodi(rpc_handlers=handlers)
     library = read_library(kodi, "lib1", may_continue=lambda: True, previous_shows={}, to_utc=_utc, server_art=False)
     assert library is not None and [r.key.kodi_id for r in library.movies] == [1]

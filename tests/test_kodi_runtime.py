@@ -77,9 +77,7 @@ def test_a_failed_position_read_still_reports_the_duration():
 
 
 def test_jsonrpc_raises_on_an_error_body(runtime, monkeypatch):
-    monkeypatch.setattr(
-        runtime._xbmc, "executeJSONRPC", lambda request: '{"error": {"code": -32601}}'
-    )
+    monkeypatch.setattr(runtime._xbmc, "executeJSONRPC", lambda request: '{"error": {"code": -32601}}')
     with pytest.raises(KodiRpcError):
         runtime.jsonrpc("No.Such.Method")
 
@@ -109,6 +107,7 @@ def test_read_text_bounds_the_read_rather_than_slicing_afterwards(runtime, monke
     monkeypatch.setattr(runtime._xbmcvfs, "File", File)
     runtime.read_text("special://profile/advancedsettings.xml", max_bytes=10)
     assert asked["count"] == 10
+
 
 REQUEST = WhoWatchedRequest(title="t", subtitle="", poster="", names=("anna", "bob"), autoclose_seconds=120)
 
@@ -154,6 +153,7 @@ def test_who_watched_failure_logs_the_window_and_error_type_only(runtime, monkey
     line = next(m for m in captured if "ui.window_failed" in m)
     assert "who_watched" in line and "RuntimeError" in line and "secret detail" not in line
 
+
 def test_confirm_window_returns_true_only_for_yes(runtime, monkeypatch):
     class Dialog(window_mod.ConfirmDialog):
         def doModal(self) -> None:
@@ -179,7 +179,10 @@ def test_confirm_window_back_and_failure_are_no(runtime, monkeypatch):
     monkeypatch.setattr(window_mod, "ConfirmDialog", broken)
     assert runtime.confirm_window("h", "m") is False
 
-LIST_REQUEST = ListRequest(heading="h", rows=(), count_one="1", count_all="%s", bulk_all="Forget all", bulk_shown="Forget %s shown")
+
+LIST_REQUEST = ListRequest(
+    heading="h", rows=(), count_one="1", count_all="%s", bulk_all="Forget all", bulk_shown="Forget %s shown"
+)
 
 
 def test_list_window_returns_what_the_window_returned(runtime, monkeypatch):

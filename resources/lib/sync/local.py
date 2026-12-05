@@ -28,6 +28,7 @@ person's mark (VideoLibrary.cpp:632-638) and are treated as one.
 Log events: sync.inbox.flushed (debug), sync.inbox.buffer_full (warning),
 sync.files.removed (debug).
 """
+
 from __future__ import annotations
 
 import os

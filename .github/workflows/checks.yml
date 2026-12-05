@@ -24,6 +24,7 @@ jobs:
       # swapped artifact fails the build instead of running inside it.
       - run: pip install --require-hashes -r requirements-dev.lock
       - run: ruff check .
+      - run: ruff format --check .
       - run: pyright
       - run: vulture
       - run: pytest -q

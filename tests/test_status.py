@@ -7,7 +7,10 @@ from tests.fakes import FakeKodi
 
 
 def test_fill_replaces_each_placeholder_in_order():
-    assert status.fill("Paired with %s at %s", "Living room", "http://nas:8787") == "Paired with Living room at http://nas:8787"
+    assert (
+        status.fill("Paired with %s at %s", "Living room", "http://nas:8787")
+        == "Paired with Living room at http://nas:8787"
+    )
 
 
 def test_address_of_keeps_scheme_and_host_only():

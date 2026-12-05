@@ -7,6 +7,7 @@ lists, so they cannot drift from its route usernames, is people.py's job.
 Neither reads nor writes raise. A write sits on the stop path, so a full disk must cost an
 attribution rather than a watch.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -91,9 +92,7 @@ def _put_back(claim: str, lock: str) -> None:
 
 
 @contextlib.contextmanager
-def file_lock(
-    path: str, timeout: float = LOCK_TIMEOUT_SECONDS, stale: float = LOCK_STALE_SECONDS
-) -> Iterator[None]:
+def file_lock(path: str, timeout: float = LOCK_TIMEOUT_SECONDS, stale: float = LOCK_STALE_SECONDS) -> Iterator[None]:
     """Hold <path>.lock across a read, change and write of path.
 
     The service and each settings script are Python sub-interpreters of one Kodi process,

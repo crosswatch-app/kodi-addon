@@ -3,6 +3,7 @@
 data/cw_merge_wins.json holds CrossWatch's own _merge_wins answer (dev build
 sha256:59d8cfbb...) for every combination of watched, explicit and event or src it was run on.
 """
+
 from __future__ import annotations
 
 import json
@@ -113,7 +114,9 @@ def test_a_carried_person_change_answered_by_a_later_cw_change_loses() -> None:
     # Upload 7 carried the 8; the tracker then set 3, queued after CrossWatch saw upload 7.
     a = _entry("a", ItemState(rating=Rating(value=8, src=7)), unsent={"ratings": "2026-11-19T10:00:00Z"},
                unsent_upload={"ratings": 7})  # fmt: skip
-    b = _entry("b", ItemState(rating=Rating(value=3, src=1)), applied_change={"ratings": 10}, applied_after={"ratings": 7})
+    b = _entry(
+        "b", ItemState(rating=Rating(value=3, src=1)), applied_change={"ratings": 10}, applied_after={"ratings": 7}
+    )
     merged = merge([a, b])
     assert merged.state.rating.value == 3 and "ratings" not in merged.unsent
     assert merged.applied_change == {"ratings": 10} and merged.applied_after == {"ratings": 7}
@@ -123,7 +126,9 @@ def test_a_cw_change_queued_before_the_carrying_upload_loses() -> None:
     # The 3 was queued when CrossWatch had seen upload 6, before the upload that carried the 8.
     a = _entry("a", ItemState(rating=Rating(value=8, src=7)), unsent={"ratings": "2026-11-19T10:00:00Z"},
                unsent_upload={"ratings": 7})  # fmt: skip
-    b = _entry("b", ItemState(rating=Rating(value=3, src=1)), applied_change={"ratings": 10}, applied_after={"ratings": 6})
+    b = _entry(
+        "b", ItemState(rating=Rating(value=3, src=1)), applied_change={"ratings": 10}, applied_after={"ratings": 6}
+    )
     merged = merge([a, b])
     assert merged.state.rating.value == 8 and merged.unsent == {"ratings": "2026-11-19T10:00:00Z"}
 

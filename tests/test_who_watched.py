@@ -87,17 +87,17 @@ def test_year_subtitle():
 
 
 def test_show_poster_reads_the_shows_art():
-    kodi = FakeKodi(rpc_handlers={
-        "VideoLibrary.GetTVShowDetails": lambda p: {"tvshowdetails": {"art": {"poster": "image://p/"}}}
-    })
+    kodi = FakeKodi(
+        rpc_handlers={"VideoLibrary.GetTVShowDetails": lambda p: {"tvshowdetails": {"art": {"poster": "image://p/"}}}}
+    )
     assert show_poster(kodi, 7) == "image://p/"
     assert kodi.calls == [("VideoLibrary.GetTVShowDetails", {"tvshowid": 7, "properties": ["art"]})]
 
 
 def test_movie_poster_reads_the_films_art():
-    kodi = FakeKodi(rpc_handlers={
-        "VideoLibrary.GetMovieDetails": lambda p: {"moviedetails": {"art": {"poster": "image://m/"}}}
-    })
+    kodi = FakeKodi(
+        rpc_handlers={"VideoLibrary.GetMovieDetails": lambda p: {"moviedetails": {"art": {"poster": "image://m/"}}}}
+    )
     assert movie_poster(kodi, 3) == "image://m/"
     assert kodi.calls[0] == ("VideoLibrary.GetMovieDetails", {"movieid": 3, "properties": ["art"]})
 

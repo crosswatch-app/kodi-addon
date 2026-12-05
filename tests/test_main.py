@@ -99,7 +99,9 @@ class _Monitor:
 
 
 def test_the_service_starts_with_a_stored_address_it_cannot_use(tmp_path, monkeypatch):
-    kodi = FakeKodi(settings={KEY_BASE_URL: "http://nas:99999/webhook/kodiwatcher", KEY_TOKEN: "tok"}, root=str(tmp_path))
+    kodi = FakeKodi(
+        settings={KEY_BASE_URL: "http://nas:99999/webhook/kodiwatcher", KEY_TOKEN: "tok"}, root=str(tmp_path)
+    )
     monkeypatch.setattr(main_mod, "KodiRuntime", lambda player: kodi)
     monkeypatch.setattr(main_mod, "ServiceMonitor", _Monitor)
     main_mod.main()
@@ -112,7 +114,9 @@ def test_the_service_starts_with_a_stored_address_it_cannot_use(tmp_path, monkey
 
 
 def test_device_id_reread_on_settings_change(tmp_path):
-    kodi = FakeKodi(settings={KEY_DEVICE_ID: "htpc-1"}, info_labels={"System.FriendlyName": "Lounge"}, root=str(tmp_path))
+    kodi = FakeKodi(
+        settings={KEY_DEVICE_ID: "htpc-1"}, info_labels={"System.FriendlyName": "Lounge"}, root=str(tmp_path)
+    )
     delivery = Delivery(kodi, str(tmp_path / "outbox.json"), threading.Event())
     delivery.build(Settings())
     queue = Queue(Device(id="htpc-1", name="Lounge", addon_version="0.1.0"))

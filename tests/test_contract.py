@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """The addon against a socket, checked against docs/contract.md."""
+
 from __future__ import annotations
 
 import threading
@@ -158,9 +159,7 @@ def test_a_refused_connection_is_reported_as_undelivered():
         now[0] += seconds
         return False
 
-    made = HttpReporter(
-        url, token="stub-token", abort=threading.Event(), clock=lambda: now[0], sleeper=sleeper
-    )
+    made = HttpReporter(url, token="stub-token", abort=threading.Event(), clock=lambda: now[0], sleeper=sleeper)
     assert made.report(_event(), DEVICE) is False
 
 

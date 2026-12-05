@@ -4,6 +4,7 @@
 Development only, never shipped. It imports the installed add-on's own window classes, so a
 screenshot shows exactly what the household sees, with the same font mapping.
 """
+
 from __future__ import annotations
 
 import json
@@ -149,7 +150,10 @@ def _profiles(scene: dict, path: str) -> None:
         lw.ListRow(key="Old profile", title="Old profile", tag=text(30058)),
     )
     request = lw.ListRequest(
-        heading=text(30114).replace("%s", "Anna"), rows=rows, count_one=text(30105), count_all=text(30106),
+        heading=text(30114).replace("%s", "Anna"),
+        rows=rows,
+        count_one=text(30105),
+        count_all=text(30106),
         ticked=("Kids", "Old profile"),
     )
     dialog = window.PickListDialog(window.LIST_XML, path, "Default", "1080i")
@@ -196,15 +200,29 @@ def _split(scene: dict, path: str) -> None:
     def line(name, tag=""):
         return PanelLine(name, tag=tag, warn=bool(tag))
 
-    easytv = ("All Shows", "Continue Watching", "Season Premieres", "Show Premieres", "Start Fresh", "Cartoons for the weekend")
+    easytv = (
+        "All Shows",
+        "Continue Watching",
+        "Season Premieres",
+        "Show Premieres",
+        "Start Fresh",
+        "Cartoons for the weekend",
+    )
     households = {
         "household": (
-            row("Anna", (line("Anna's shows"), line("Cartoons")), (line("Master user"),), vw.ROUTE_ACCEPTED, linked=True),
+            row(
+                "Anna", (line("Anna's shows"), line("Cartoons")), (line("Master user"),), vw.ROUTE_ACCEPTED, linked=True
+            ),
             row("Ben", (line("Ben TV"), line("Old list", missing)), (), vw.ROUTE_REFUSED),
             row("Chloe", (line("Episodes", text(30122)),), (line("Kids"),)),
         ),
         "long": (
-            row("Anna", tuple(line(f"EasyTV - TVShow - {n}") for n in easytv), (line("Master user"), line("Kids")), vw.ROUTE_ACCEPTED),
+            row(
+                "Anna",
+                tuple(line(f"EasyTV - TVShow - {n}") for n in easytv),
+                (line("Master user"), line("Kids")),
+                vw.ROUTE_ACCEPTED,
+            ),
             row("Ben", (line("Ben TV"),), (), vw.ROUTE_ACCEPTED),
         ),
         "many": tuple(
@@ -216,7 +234,12 @@ def _split(scene: dict, path: str) -> None:
     rows = households[scene["viewers"]]
     count = (text(30102) if len(rows) == 1 else text(30103).replace("%s", str(len(rows)))) if rows else ""
     request = vw.ViewersRequest(
-        heading=text(30010), count=count, rows=rows, more=text(30121), route_ok=text(30119), route_missing=text(30120),
+        heading=text(30010),
+        count=count,
+        rows=rows,
+        more=text(30121),
+        route_ok=text(30119),
+        route_missing=text(30120),
     )
     dialog = window.ViewersDialog(window.VIEWERS_XML, path, "Default", "1080i")
     dialog.prepare(request, scene["key"], text)
@@ -243,7 +266,8 @@ def _remembered(scene: dict, path: str) -> None:
         shows = json.load(handle)["shows"]
     viewers = [Viewer(name=n) for n in ("Anna", "Ben", "Chloe")]
     library = {
-        f"show:tvdb:{i}": remembered.Show(show["title"], show["year"], i, show["poster"]) for i, show in enumerate(shows)
+        f"show:tvdb:{i}": remembered.Show(show["title"], show["year"], i, show["poster"])
+        for i, show in enumerate(shows)
     }
     entries = {
         f"show:tvdb:{i}": RememberedAnswer(viewers=DEMO_WHO[i % 8] or ("Dora",), title=show["title"], year=show["year"])
