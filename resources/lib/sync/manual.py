@@ -21,6 +21,7 @@ until CrossWatch brings a watch made after it.
 
 Log events: none; the engine logs counts.
 """
+
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence

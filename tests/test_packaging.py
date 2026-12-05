@@ -1,4 +1,5 @@
 """What ships: the staging script decides what a test install and a release zip contain."""
+
 from __future__ import annotations
 
 import stat
@@ -28,7 +29,16 @@ def test_a_staged_folder_holds_only_what_kodi_loads(tmp_path):
     assert "resources/lib/service/main.py" in shipped
     for path in shipped:
         top = path.split("/")[0]
-        assert top in {"addon.xml", "service.py", "configure.py", "LICENSE.txt", "changelog.txt", "resources", "icon.png", "fanart.jpg"}, path
+        assert top in {
+            "addon.xml",
+            "service.py",
+            "configure.py",
+            "LICENSE.txt",
+            "changelog.txt",
+            "resources",
+            "icon.png",
+            "fanart.jpg",
+        }, path
         assert "__pycache__" not in path and not path.endswith(".pyc"), path
 
 

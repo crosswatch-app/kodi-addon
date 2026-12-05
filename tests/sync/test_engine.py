@@ -690,7 +690,11 @@ def test_status_carries_the_figures_for_the_status_screen(tmp_path):
     assert status.unowned_titles == [] and status.unreadable_playlists == []
 
 
-JELLYFIN_ART = {"poster": "image://" + quote("http://jf:8096/Items/0123456789abcdef0123456789abcdef/Images/Primary/0", safe="") + "/"}
+JELLYFIN_ART = {
+    "poster": "image://"
+    + quote("http://jf:8096/Items/0123456789abcdef0123456789abcdef/Images/Primary/0", safe="")
+    + "/"
+}
 
 
 def _jellyfin_installed(rig: Rig) -> None:

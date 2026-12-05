@@ -157,6 +157,7 @@ def test_a_valid_name_is_returned_trimmed():
 
 # --- the playlist picker ---------------------------------------------------
 
+
 def _picking(keys=None) -> FakeKodi:
     """A Kodi whose pick window answers Done with these keys, or Cancel for None."""
     kodi = FakeKodi()
@@ -280,16 +281,26 @@ def test_a_failed_listing_keeps_the_mapping():
 
 # --- the viewer screens' pieces --------------------------------------------
 
+
 class Worded(FakeKodi):
     """Real templates for the strings these helpers fill, so the names show in assertions."""
 
     TEXTS = {
-        VIEWERS_ONE_PLAYLIST: "1 playlist", VIEWERS_PLAYLISTS: "%s playlists",
-        VIEWERS_ONE_PROFILE: "1 profile", VIEWERS_PROFILES: "%s profiles",
-        VIEWERS_MISSING: "missing", VIEWERS_ALSO: "Also %s", VIEWER_NONE: "none",
-        VIEWER_PLAYLISTS: "Playlists", VIEWER_PROFILES: "Profiles", VIEWER_UNUSABLE: "unusable",
-        VIEWER_MORE: "and %s more", VIEWER_ROUTE_OK: "CrossWatch route", VIEWER_ROUTE_MISSING: "No CrossWatch route",
-        VIEWERS_ONE_VIEWER: "1 viewer", VIEWERS_COUNT: "%s viewers",
+        VIEWERS_ONE_PLAYLIST: "1 playlist",
+        VIEWERS_PLAYLISTS: "%s playlists",
+        VIEWERS_ONE_PROFILE: "1 profile",
+        VIEWERS_PROFILES: "%s profiles",
+        VIEWERS_MISSING: "missing",
+        VIEWERS_ALSO: "Also %s",
+        VIEWER_NONE: "none",
+        VIEWER_PLAYLISTS: "Playlists",
+        VIEWER_PROFILES: "Profiles",
+        VIEWER_UNUSABLE: "unusable",
+        VIEWER_MORE: "and %s more",
+        VIEWER_ROUTE_OK: "CrossWatch route",
+        VIEWER_ROUTE_MISSING: "No CrossWatch route",
+        VIEWERS_ONE_VIEWER: "1 viewer",
+        VIEWERS_COUNT: "%s viewers",
     }
 
     def localised(self, string_id: int) -> str:
@@ -353,16 +364,19 @@ def test_a_profile_matches_kodis_label_whatever_the_case():
 
 # --- the viewer screen -----------------------------------------------------
 
+
 class ScriptedKodi(FakeKodi):
     """Scripted viewers-window, pick, keyboard and confirm answers. Running out of window
     answers fails the test: a default would hide a wrong flow."""
 
     def __init__(self, playlists, windows=(), picks=(), inputs=(), confirms=(), profiles=("Master user",)):
         files = [{"label": n, "file": f"special://profile/playlists/video/{n}.xsp"} for n in playlists]
-        super().__init__(rpc_handlers={
-            "Files.GetDirectory": lambda params: {"files": files},
-            "Profiles.GetProfiles": lambda params: {"profiles": [{"label": p} for p in profiles]},
-        })
+        super().__init__(
+            rpc_handlers={
+                "Files.GetDirectory": lambda params: {"files": files},
+                "Profiles.GetProfiles": lambda params: {"profiles": [{"label": p} for p in profiles]},
+            }
+        )
         self._windows, self._picks = list(windows), list(picks)
         self._inputs, self._confirms = list(inputs), list(confirms)
         self.windows_shown: list = []  # (request, key) per opening
@@ -437,7 +451,10 @@ def test_a_cancelled_playlist_pick_changes_nothing(tmp_path):
 def test_profiles_are_picked_from_kodi_and_saved(tmp_path):
     store, memory = _stores(tmp_path, [Viewer(name="anna")])
     kodi = ScriptedKodi(
-        [], windows=[("profiles", "anna"), ("close", "anna")], picks=[["Kids"]], profiles=("Master user", "Kids"),
+        [],
+        windows=[("profiles", "anna"), ("close", "anna")],
+        picks=[["Kids"]],
+        profiles=("Master user", "Kids"),
     )
     run_dialog(kodi, store, memory)
     assert [r.key for r in kodi.pick_requests[0].rows] == ["Master user", "Kids"]
@@ -572,7 +589,9 @@ def test_the_screens_log_no_names(tmp_path):
     kodi = ScriptedKodi(
         ["Secret list"],
         windows=[("playlists", "anna"), ("rename", "anna"), ("remove", "bob"), ("close", "annie")],
-        picks=[["Secret list"]], inputs=["annie"], confirms=[True],
+        picks=[["Secret list"]],
+        inputs=["annie"],
+        confirms=[True],
     )
     run_dialog(kodi, store, memory)
     assert captured
@@ -580,6 +599,7 @@ def test_the_screens_log_no_names(tmp_path):
 
 
 # --- CrossWatch routes -----------------------------------------------------
+
 
 def _paired(tmp_path, token="tok") -> FakeKodi:
     return FakeKodi(
@@ -596,7 +616,9 @@ def test_current_routes_reads_the_facts_of_this_pairing(tmp_path):
 
 def test_current_routes_ignores_an_earlier_pairing(tmp_path):
     kodi = _paired(tmp_path, token="new")
-    RouteStore(paths.routes_path(kodi)).save(config_fingerprint("old"), RouteFacts(1, frozenset({"anna"}), frozenset({"anna"})))
+    RouteStore(paths.routes_path(kodi)).save(
+        config_fingerprint("old"), RouteFacts(1, frozenset({"anna"}), frozenset({"anna"}))
+    )
     assert current_routes(kodi) is None
 
 
@@ -614,10 +636,12 @@ def test_the_window_carries_the_route_state(tmp_path):
 def test_the_window_rereads_the_route_facts_on_every_pass(tmp_path):
     """The service pings within a tick of a change; the open screen should catch up."""
     store, memory = _stores(tmp_path, [Viewer(name="anna"), Viewer(name="bob")])
-    answers = iter([
-        RouteFacts(1, frozenset({"anna"}), frozenset({"anna", "bob"})),
-        RouteFacts(1, frozenset({"anna", "bob"}), frozenset({"anna", "bob"})),
-    ])
+    answers = iter(
+        [
+            RouteFacts(1, frozenset({"anna"}), frozenset({"anna", "bob"})),
+            RouteFacts(1, frozenset({"anna", "bob"}), frozenset({"anna", "bob"})),
+        ]
+    )
     kodi = ScriptedKodi([], windows=[("rename", "anna"), ("close", "anna")], inputs=[""])
     run_dialog(kodi, store, memory, lambda: next(answers))
     assert [r.route for r in kodi.windows_shown[0][0].rows] == [ROUTE_ACCEPTED, ROUTE_REFUSED]
@@ -625,6 +649,7 @@ def test_the_window_rereads_the_route_facts_on_every_pass(tmp_path):
 
 
 # --- The split window's rows ------------------------------------------------
+
 
 def test_panel_lines_list_playlists_then_profiles_with_their_tags():
     listing = PlaylistListing(["Anna TV"], ["Eps"])
@@ -643,8 +668,10 @@ def test_panel_lines_list_playlists_then_profiles_with_their_tags():
 def test_panel_lines_say_none_for_an_empty_section():
     lines = panel_lines(Worded(), Viewer(name="anna"), PlaylistListing(["X"], []), [])
     assert lines == (
-        PanelLine("Playlists", heading=True), PanelLine("none"),
-        PanelLine("Profiles", heading=True), PanelLine("none"),
+        PanelLine("Playlists", heading=True),
+        PanelLine("none"),
+        PanelLine("Profiles", heading=True),
+        PanelLine("none"),
     )
 
 
@@ -674,7 +701,9 @@ def test_viewers_request_has_a_row_per_viewer_in_order_and_the_count():
     assert [r.warn for r in request.rows] == [False, True]
     assert request.count == "2 viewers"
     assert (request.more, request.route_ok, request.route_missing) == (
-        "and %s more", "CrossWatch route", "No CrossWatch route",
+        "and %s more",
+        "CrossWatch route",
+        "No CrossWatch route",
     )
 
 
@@ -734,6 +763,7 @@ def test_editing_playlists_keeps_the_person_id():
 
 
 # --- CrossWatch's people ---------------------------------------------------
+
 
 def _with_people(*people):
     return lambda: RouteFacts(1, frozenset(), frozenset(), tuple(people))
@@ -896,6 +926,7 @@ def test_a_picked_person_whose_name_a_viewer_linked_to_someone_else_holds_is_ref
 
 # --- the service saving while a sub-dialog is open --------------------------
 
+
 class ServiceSavingKodi(ScriptedKodi):
     """Runs `service` once, as the service would save viewers.json, when the sub-dialog
     numbered `at` opens (a pick list, the keyboard or a confirm)."""
@@ -934,7 +965,9 @@ def _renamed_by_service(store, renames):
 def test_a_playlist_edit_lands_on_the_viewer_crosswatch_renamed_meanwhile(tmp_path):
     store, memory = _stores(tmp_path, [Viewer(name="Anna", person_id="p1"), Viewer(name="Bob", person_id="p2")])
     kodi = ServiceSavingKodi(
-        ["X"], windows=[("playlists", "Anna"), ("close", "")], picks=[["X"]],
+        ["X"],
+        windows=[("playlists", "Anna"), ("close", "")],
+        picks=[["X"]],
         service=_renamed_by_service(store, {"p1": "Anna B.", "p2": "Bobby"}),
     )
     run_dialog(kodi, store, memory)
@@ -948,7 +981,9 @@ def test_a_playlist_edit_lands_on_the_viewer_crosswatch_renamed_meanwhile(tmp_pa
 def test_a_profile_edit_keeps_a_rename_of_another_viewer(tmp_path):
     store, memory = _stores(tmp_path, [Viewer(name="Anna", person_id="p1"), Viewer(name="bob")])
     kodi = ServiceSavingKodi(
-        [], windows=[("profiles", "bob"), ("close", "")], picks=[["Master user"]],
+        [],
+        windows=[("profiles", "bob"), ("close", "")],
+        picks=[["Master user"]],
         service=_renamed_by_service(store, {"p1": "Anna B."}),
     )
     run_dialog(kodi, store, memory)
@@ -958,7 +993,9 @@ def test_a_profile_edit_keeps_a_rename_of_another_viewer(tmp_path):
 def test_a_rename_keeps_a_rename_the_service_saved_meanwhile(tmp_path):
     store, memory = _stores(tmp_path, [Viewer(name="Anna", person_id="p1"), Viewer(name="bob")])
     kodi = ServiceSavingKodi(
-        [], windows=[("rename", "bob"), ("close", "")], inputs=["rob"],
+        [],
+        windows=[("rename", "bob"), ("close", "")],
+        inputs=["rob"],
         service=_renamed_by_service(store, {"p1": "Anna B."}),
     )
     run_dialog(kodi, store, memory)
@@ -968,7 +1005,9 @@ def test_a_rename_keeps_a_rename_the_service_saved_meanwhile(tmp_path):
 def test_a_rename_onto_a_name_the_service_took_meanwhile_is_refused(tmp_path):
     store, memory = _stores(tmp_path, [Viewer(name="Anna", person_id="p1"), Viewer(name="bob")])
     kodi = ServiceSavingKodi(
-        [], windows=[("rename", "bob"), ("close", "")], inputs=["Anna B."],
+        [],
+        windows=[("rename", "bob"), ("close", "")],
+        inputs=["Anna B."],
         service=_renamed_by_service(store, {"p1": "Anna B."}),
     )
     run_dialog(kodi, store, memory)
@@ -978,7 +1017,9 @@ def test_a_rename_onto_a_name_the_service_took_meanwhile_is_refused(tmp_path):
 def test_a_remove_keeps_a_rename_the_service_saved_meanwhile(tmp_path):
     store, memory = _stores(tmp_path, [Viewer(name="Anna", person_id="p1"), Viewer(name="bob")])
     kodi = ServiceSavingKodi(
-        [], windows=[("remove", "bob"), ("close", "")], confirms=[True],
+        [],
+        windows=[("remove", "bob"), ("close", "")],
+        confirms=[True],
         service=_renamed_by_service(store, {"p1": "Anna B."}),
     )
     run_dialog(kodi, store, memory)
@@ -1006,7 +1047,10 @@ def test_an_edit_to_a_viewer_gone_meanwhile_is_dropped(tmp_path):
 def test_a_picked_persons_playlists_land_after_crosswatch_renamed_them(tmp_path):
     store, memory = _stores(tmp_path, [Viewer(name="Anna", person_id="p1")])
     kodi = ServiceSavingKodi(
-        ["X"], windows=[("add", "Anna"), ("close", "")], picks=[["p2"], ["X"]], at=1,
+        ["X"],
+        windows=[("add", "Anna"), ("close", "")],
+        picks=[["p2"], ["X"]],
+        at=1,
         service=_renamed_by_service(store, {"p1": "Anna B.", "p2": "Benny"}),
     )
     run_dialog(kodi, store, memory, _with_people(Person("p1", "Anna"), Person("p2", "Ben")))
@@ -1019,7 +1063,9 @@ def test_a_picked_persons_playlists_land_after_crosswatch_renamed_them(tmp_path)
 def test_picking_a_person_keeps_a_rename_saved_while_the_people_list_was_open(tmp_path):
     store, memory = _stores(tmp_path, [Viewer(name="Anna", person_id="p1")])
     kodi = ServiceSavingKodi(
-        [], windows=[("add", "Anna"), ("close", "")], picks=[["p2"]],
+        [],
+        windows=[("add", "Anna"), ("close", "")],
+        picks=[["p2"]],
         service=_renamed_by_service(store, {"p1": "Anna B."}),
     )
     run_dialog(kodi, store, memory, _with_people(Person("p1", "Anna"), Person("p2", "Ben")))
@@ -1029,7 +1075,11 @@ def test_picking_a_person_keeps_a_rename_saved_while_the_people_list_was_open(tm
 def test_a_typed_add_keeps_a_rename_saved_during_its_playlist_step(tmp_path):
     store, memory = _stores(tmp_path, [Viewer(name="Anna", person_id="p1")])
     kodi = ServiceSavingKodi(
-        ["X"], windows=[("add", "Anna"), ("close", "")], inputs=["Zed"], picks=[["X"]], at=1,
+        ["X"],
+        windows=[("add", "Anna"), ("close", "")],
+        inputs=["Zed"],
+        picks=[["X"]],
+        at=1,
         service=_renamed_by_service(store, {"p1": "Anna B."}),
     )
     run_dialog(kodi, store, memory)
@@ -1054,7 +1104,11 @@ def test_a_relinked_viewer_is_saved_before_its_answers_follow(tmp_path):
 def test_a_typed_add_onto_a_name_the_service_took_meanwhile_is_refused(tmp_path):
     store, memory = _stores(tmp_path, [Viewer(name="Anna", person_id="p1")])
     kodi = ServiceSavingKodi(
-        ["X"], windows=[("add", "Anna"), ("close", "")], inputs=["Zed"], picks=[["X"]], at=1,
+        ["X"],
+        windows=[("add", "Anna"), ("close", "")],
+        inputs=["Zed"],
+        picks=[["X"]],
+        at=1,
         service=_renamed_by_service(store, {"p1": "Zed"}),
     )
     run_dialog(kodi, store, memory)
@@ -1068,7 +1122,12 @@ def test_a_typed_add_of_a_person_the_service_linked_meanwhile_is_refused(tmp_pat
         store.save([*store.viewers(), Viewer(name="Annie", person_id="p1")])
 
     kodi = ServiceSavingKodi(
-        [], windows=[("add", "Ben"), ("close", "")], picks=[("extra", [])], inputs=["anna"], at=1, service=service,
+        [],
+        windows=[("add", "Ben"), ("close", "")],
+        picks=[("extra", [])],
+        inputs=["anna"],
+        at=1,
+        service=service,
     )
     run_dialog(kodi, store, memory, _with_people(Person("p1", "Anna"), Person("p2", "Ben")))
     assert store.viewers() == [Viewer(name="Ben", person_id="p2"), Viewer(name="Annie", person_id="p1")]

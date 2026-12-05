@@ -20,6 +20,7 @@ those rules; this list only says which rows went up.
 
 Log events: none.
 """
+
 from __future__ import annotations
 
 import gzip

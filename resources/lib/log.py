@@ -9,6 +9,7 @@ Every value is escaped and redacted on the way out. The webhook token is a query
 and urllib puts whole URLs into exception messages, so one un-redacted error=str(exc) at any
 future call site would otherwise leak a credential at ERROR.
 """
+
 from __future__ import annotations
 
 import os
@@ -35,15 +36,10 @@ MAX_BYTES = LOG_MAX_BYTES
 # why media.strip_credentials drops the query whole instead of relying on this.
 _VALUE = r"(?:[^\s'\".]|\.+(?=[^\s'\".]))*"
 _PAIR = r"[\w.\-%~+]+=" + _VALUE
-_QUERY = re.compile(
-    r"(?P<scheme>[a-z][a-z0-9+.\-]*://[^\s'\"]*?)\?" + _PAIR + r"(?:&" + _PAIR + r")*", re.IGNORECASE
-)
+_QUERY = re.compile(r"(?P<scheme>[a-z][a-z0-9+.\-]*://[^\s'\"]*?)\?" + _PAIR + r"(?:&" + _PAIR + r")*", re.IGNORECASE)
 _USERINFO = re.compile(r"(?P<scheme>[a-z][a-z0-9+.\-]*://)[^/\s'\"@]+@", re.IGNORECASE)
 # The bare form needs a host that looks like one: a dot or a port, then a path.
-_BARE_QUERY = re.compile(
-    r"(?P<host>(?:[\w\-]+\.[\w\-.]+|[\w\-]+:\d+)/[^\s'\"]*?)\?" + _PAIR + r"(?:&" + _PAIR + r")*"
-)
-
+_BARE_QUERY = re.compile(r"(?P<host>(?:[\w\-]+\.[\w\-.]+|[\w\-]+:\d+)/[^\s'\"]*?)\?" + _PAIR + r"(?:&" + _PAIR + r")*")
 
 
 def _null_sink(_message: str, _level: int) -> None:

@@ -70,7 +70,9 @@ def test_show_key_prefers_a_stable_unique_id():
 
 
 def test_show_key_is_stable_across_id_ordering():
-    assert show_key(_media(show_ids={"tvdb": "83462", "imdb": "tt1"})) == show_key(_media(show_ids={"imdb": "tt1", "tvdb": "83462"}))
+    assert show_key(_media(show_ids={"tvdb": "83462", "imdb": "tt1"})) == show_key(
+        _media(show_ids={"imdb": "tt1", "tvdb": "83462"})
+    )
 
 
 def test_show_key_falls_back_to_the_library_id():
@@ -271,5 +273,3 @@ def test_key_for_show_matches_show_key():
     assert key_for_show({"tmdb": "1", "tvdb": "83462"}, 42) == show_key(_media()) == "show:tvdb:83462"
     assert key_for_show({}, 42) == show_key(_media(show_ids={})) == "tvshow:42"
     assert key_for_show({}, None) is None
-
-

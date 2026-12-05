@@ -7,10 +7,7 @@ from resources.lib import config, constants
 from resources.lib.constants import DEFAULT_INDEX_TTL_SECONDS, DEFAULT_PROGRESS_INTERVAL_SECONDS
 
 SETTINGS = Path(__file__).resolve().parents[1] / "resources" / "settings.xml"
-STRINGS = (
-    Path(__file__).resolve().parents[1]
-    / "resources" / "language" / "resource.language.en_gb" / "strings.po"
-)
+STRINGS = Path(__file__).resolve().parents[1] / "resources" / "language" / "resource.language.en_gb" / "strings.po"
 
 
 def _settings():
@@ -84,11 +81,16 @@ def test_defaults_match_the_constants():
 def test_every_string_id_the_code_shows_exists_in_the_language_file():
     """A missing id renders as an empty string, so the dialog or toast silently loses its text."""
     text = STRINGS.read_text(encoding="utf-8")
-    ids = {name: value for name, value in vars(constants).items() if name.startswith(("NOTIFY_", "PROMPT_", "PAIR_", "LINK_", "STATUS_", "UNPAIR_")) and isinstance(value, int) and value >= 30000}
+    ids = {
+        name: value
+        for name, value in vars(constants).items()
+        if name.startswith(("NOTIFY_", "PROMPT_", "PAIR_", "LINK_", "STATUS_", "UNPAIR_"))
+        and isinstance(value, int)
+        and value >= 30000
+    }
     assert ids
     for name, value in ids.items():
         assert f'msgctxt "#{value}"' in text, name
-
 
 
 def test_the_connection_actions_run_their_scripts():

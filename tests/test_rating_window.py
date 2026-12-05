@@ -3,7 +3,11 @@ from __future__ import annotations
 from resources.lib.constants import RATING_QUESTION_HOUSEHOLD, RATING_QUESTION_NAMED, WINDOW_COUNT_SOME
 from resources.lib.ui.rating import RATE_FAILED, SCORE_WORDS, counter_text, question_text
 
-TEXTS = {RATING_QUESTION_NAMED: "%s, how was it?", RATING_QUESTION_HOUSEHOLD: "How was it?", WINDOW_COUNT_SOME: "%s of %s"}
+TEXTS = {
+    RATING_QUESTION_NAMED: "%s, how was it?",
+    RATING_QUESTION_HOUSEHOLD: "How was it?",
+    WINDOW_COUNT_SOME: "%s of %s",
+}
 
 
 def loc(string_id: int) -> str:

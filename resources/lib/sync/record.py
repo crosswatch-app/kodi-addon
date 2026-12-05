@@ -18,6 +18,7 @@ everything. Only Start creates the file.
 
 Log events: none; the engine logs what a batch did.
 """
+
 from __future__ import annotations
 
 import json
@@ -836,8 +837,7 @@ class RecordStore:
                     applied_seq=max(v.applied_seq, batch.applied_seq.get(viewer, 0)),
                     full_library_id=batch.full_library_id.get(viewer, v.full_library_id),
                     first_full=v.first_full or viewer in batch.first_full_done,
-                    first_full_at=v.first_full_at
-                    or (batch.uploaded_at if viewer in batch.first_full_done else ""),
+                    first_full_at=v.first_full_at or (batch.uploaded_at if viewer in batch.first_full_done else ""),
                     fresh_pending=v.fresh_pending and viewer not in batch.fresh_done,
                     last_upload_at=max(v.last_upload_at, batch.uploaded_at) if viewer in uploaded else v.last_upload_at,
                 ),

@@ -4,6 +4,7 @@
 Pairing, a Link, a pasted URL and Unpair all end as a settings change, and this is what
 turns one into a new delivery path without a Kodi restart.
 """
+
 from __future__ import annotations
 
 import threading

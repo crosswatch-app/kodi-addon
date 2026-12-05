@@ -15,6 +15,7 @@ back with a second write that sets it explicitly, which Kodi applies after the c
 Log events: sync.writer.restored_copy (kodi_id), sync.writer.failed (kind, kodi_id, error),
 sync.writer.batch (debug: writes, outcome, duration_ms).
 """
+
 from __future__ import annotations
 
 import threading
@@ -185,7 +186,9 @@ def read_row(
     method, id_field, result_key = _DETAILS[row.kind]
     properties = _ROW_PROPERTIES[row.kind]
     try:
-        details = kodi.jsonrpc(method, {id_field: row.kodi_id, "properties": [*properties, "art"] if server_art else properties})
+        details = kodi.jsonrpc(
+            method, {id_field: row.kodi_id, "properties": [*properties, "art"] if server_art else properties}
+        )
     except Exception:
         return None
     raw = details.get(result_key)

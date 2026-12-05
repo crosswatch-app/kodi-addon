@@ -237,8 +237,6 @@ def test_a_secret_is_scrubbed_in_its_escaped_form_too(lines):
     the literal misses exactly the malformed tokens that cause the leak.
     """
     logmod.set_secret("s3cret\nvalue")
-    logmod.get_logger("reporter").warning(
-        "reporter.failed", error="Invalid header value b's3cret\\nvalue'"
-    )
+    logmod.get_logger("reporter").warning("reporter.failed", error="Invalid header value b's3cret\\nvalue'")
     assert lines
     assert not any("s3cret" in line for line in lines)

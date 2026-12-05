@@ -177,7 +177,9 @@ def test_route_facts_are_saved_for_the_current_pairing_on_publish(tmp_path):
     sink._on_routes(RouteFacts(count=1, accepted=frozenset({"anna"}), asked=frozenset({"anna"})))  # the worker thread
     assert store.load(config_fingerprint("tok")) is None
     delivery.publish_status()
-    assert store.load(config_fingerprint("tok")) == RouteFacts(count=1, accepted=frozenset({"anna"}), asked=frozenset({"anna"}))
+    assert store.load(config_fingerprint("tok")) == RouteFacts(
+        count=1, accepted=frozenset({"anna"}), asked=frozenset({"anna"})
+    )
 
 
 def test_route_facts_from_a_replaced_connection_are_ignored(tmp_path):
@@ -197,8 +199,12 @@ def _people_delivery(tmp_path, viewers, on_renamed=None):
     store.save(viewers)
     memory = PromptMemory(str(tmp_path / "prompts.json"))
     delivery = Delivery(
-        kodi, str(tmp_path / "outbox.json"), threading.Event(),
-        routes=RouteStore(str(tmp_path / "routes.json")), viewers=store, memory=memory,
+        kodi,
+        str(tmp_path / "outbox.json"),
+        threading.Event(),
+        routes=RouteStore(str(tmp_path / "routes.json")),
+        viewers=store,
+        memory=memory,
         on_renamed=on_renamed,
     )
     sink, lane = delivery.build(_settings())

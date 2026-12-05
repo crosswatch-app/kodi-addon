@@ -125,9 +125,7 @@ def test_an_episode_with_no_episode_ids_still_sends_the_show_ids():
 
 
 def test_pkc_playback_sets_source_and_rating_key():
-    media = MediaItem(
-        **{**EPISODE.__dict__, "source": "plexkodiconnect", "is_pkc": True, "plex_rating_key": "3595"}
-    )
+    media = MediaItem(**{**EPISODE.__dict__, "source": "plexkodiconnect", "is_pkc": True, "plex_rating_key": "3595"})
     body = build_payload(_event(media=media), DEVICE)["media"]
     assert body["source"] == "plexkodiconnect"
     assert body["plex_rating_key"] == "3595"
@@ -216,7 +214,10 @@ RATE_EVENT = replace(
 
 
 def test_a_rate_carries_the_rating_and_the_media_without_playback_fields():
-    body = build_payload(replace(RATE_EVENT, viewers_source="playlist", position_ms=5, duration_ms=9, percent=55.5, completed=True), DEVICE)
+    body = build_payload(
+        replace(RATE_EVENT, viewers_source="playlist", position_ms=5, duration_ms=9, percent=55.5, completed=True),
+        DEVICE,
+    )
     assert body["event"] == "rate"
     assert body["rating"] == 8
     assert body["viewers"] == ["anna"]
@@ -225,7 +226,12 @@ def test_a_rate_carries_the_rating_and_the_media_without_playback_fields():
     for key in ("percent", "position_ms", "duration_ms", "completed", "file"):
         assert key not in body["media"], key
     assert body["media"]["type"] == "episode"
-    assert body["media"]["ids"] == {"tmdb_show": "1419", "tvdb_show": "83462", "imdb_show": "tt1219024", "tvdb": "3110601"}
+    assert body["media"]["ids"] == {
+        "tmdb_show": "1419",
+        "tvdb_show": "83462",
+        "imdb_show": "tt1219024",
+        "tvdb": "3110601",
+    }
 
 
 def test_a_rate_of_zero_is_sent_as_zero_and_nobody_as_an_empty_list():

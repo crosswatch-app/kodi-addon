@@ -82,7 +82,6 @@ def test_the_viewer_list_shows_when_there_are_more_rows():
     assert scrollbar.findtext("showonepage") == "false"
 
 
-
 NO_POSTER = "String.IsEmpty(Window.Property(CW.Poster))"
 
 
@@ -116,6 +115,7 @@ def test_a_missing_poster_says_so_in_translatable_text():
     assert len(labels) == 1
     assert labels[0].findtext("visible") == NO_POSTER
     assert _poster_box(labels[0]) == ("50", "60", "300", "450")
+
 
 CONFIRM = SKIN / "1080i" / "crosswatch-confirm.xml"
 
@@ -282,7 +282,11 @@ def test_the_viewers_route_line_sits_under_the_name_and_the_lines_never_wrap():
         c for c in root.iter("control") if c.findtext("label") == "$INFO[Container(100).ListItem.Property(route_text)]"
     )
     route_bottom = int(route.findtext("top") or 0) + int(route.findtext("height") or 0)
-    name = next(c for c in root.iter("control") if c.findtext("label") == "$INFO[Container(100).ListItem.Label]" and c.findtext("left") == "530")
+    name = next(
+        c
+        for c in root.iter("control")
+        if c.findtext("label") == "$INFO[Container(100).ListItem.Label]" and c.findtext("left") == "530"
+    )
     assert int(name.findtext("top") or 0) + int(name.findtext("height") or 0) <= int(route.findtext("top") or 0)
     for control in root.iter("control"):
         label = control.findtext("label") or ""
@@ -317,8 +321,12 @@ def test_the_viewers_actions_hide_with_no_viewers_and_add_viewer_never_does():
     )
 
     labels = {
-        "10": VIEWER_PLAYLISTS, "11": VIEWER_PROFILES, "12": VIEWER_RENAME, "13": VIEWER_REMOVE,
-        "20": VIEWERS_ADD, "21": WINDOW_CLOSE,
+        "10": VIEWER_PLAYLISTS,
+        "11": VIEWER_PROFILES,
+        "12": VIEWER_RENAME,
+        "13": VIEWER_REMOVE,
+        "20": VIEWERS_ADD,
+        "21": WINDOW_CLOSE,
     }
     for control_id, string_id in labels.items():
         control = _viewers_control(control_id)
@@ -378,13 +386,16 @@ def test_a_panel_line_takes_the_full_width_unless_it_has_a_tag():
     for n in range(1, PANEL_SLOTS + 1):
         tag = f"Container(100).ListItem.Property(slot{n}_tag)"
         lines = {
-            c.findtext("visible"): c for c in root.iter("control")
+            c.findtext("visible"): c
+            for c in root.iter("control")
             if c.findtext("label") == f"$INFO[Container(100).ListItem.Property(slot{n})]"
         }
         assert set(lines) == {f"String.IsEmpty({tag})", f"!String.IsEmpty({tag})"}, n
         wide, narrow = lines[f"String.IsEmpty({tag})"], lines[f"!String.IsEmpty({tag})"]
         tag_label = next(c for c in root.iter("control") if c.findtext("label") == f"$INFO[{tag}]")
-        assert int(narrow.findtext("left") or 0) + int(narrow.findtext("width") or 0) <= int(tag_label.findtext("left") or 0)
+        assert int(narrow.findtext("left") or 0) + int(narrow.findtext("width") or 0) <= int(
+            tag_label.findtext("left") or 0
+        )
         assert int(wide.findtext("width") or 0) > int(narrow.findtext("width") or 0)
 
 
@@ -395,7 +406,11 @@ SHOWN = "!String.IsEqual(Window.Property(CW.Empty),true)"
 
 
 def _bottom_group(window: Path) -> ET.Element:
-    groups = [g for g in ET.parse(window).getroot().iter("control") if g.get("type") == "grouplist" and g.findtext("top") == "740"]
+    groups = [
+        g
+        for g in ET.parse(window).getroot().iter("control")
+        if g.get("type") == "grouplist" and g.findtext("top") == "740"
+    ]
     assert len(groups) == 1, window.name
     return groups[0]
 
@@ -510,8 +525,14 @@ def test_the_settings_screens_share_one_header_line():
         by_label = {c.findtext("label"): c for c in root.iter("control") if c.get("type") == "label"}
         brand, heading = by_label["CROSSWATCH"], by_label["$INFO[Window.Property(CW.Heading)]"]
         count = by_label["$INFO[Window.Property(CW.Count)]"]
-        assert (brand.findtext("left"), brand.findtext("top"), brand.findtext("width")) == ("50", "40", "220"), window.name
-        assert (heading.findtext("left"), heading.findtext("width"), heading.findtext("align")) == ("270", "700", "center")
+        assert (brand.findtext("left"), brand.findtext("top"), brand.findtext("width")) == ("50", "40", "220"), (
+            window.name
+        )
+        assert (heading.findtext("left"), heading.findtext("width"), heading.findtext("align")) == (
+            "270",
+            "700",
+            "center",
+        )
         assert (count.findtext("left"), count.findtext("width"), count.findtext("align")) == ("990", "200", "right")
         assert brand.findtext("top") == heading.findtext("top") == count.findtext("top") == "40"
 

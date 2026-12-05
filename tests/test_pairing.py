@@ -55,7 +55,9 @@ class Response:
 
 
 class Connection:
-    def __init__(self, response: Response | None = None, raises: Exception | None = None, on_read: Exception | None = None) -> None:
+    def __init__(
+        self, response: Response | None = None, raises: Exception | None = None, on_read: Exception | None = None
+    ) -> None:
         self.response = response
         self.raises = raises
         self.on_read = on_read
@@ -88,7 +90,9 @@ def _exchange(connection: Connection, address: str = "http://nas:8787"):
 
 
 def test_a_200_pairs_and_the_connection_is_closed():
-    connection = Connection(Response(200, b'{"ok": true, "url": "http://x", "token": " tok ", "instance": "Living room"}'))
+    connection = Connection(
+        Response(200, b'{"ok": true, "url": "http://x", "token": " tok ", "instance": "Living room"}')
+    )
     result, opened = _exchange(connection)
     assert (result.outcome, result.token, result.instance) == ("paired", "tok", "Living room")
     assert opened == [("http", "nas", 8787, 10.0)]

@@ -31,6 +31,7 @@ since its ping was built and none is in flight: one that crossed an upload says 
 
 Log events: none; the engine logs what it does.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
@@ -352,7 +353,6 @@ def next_action(state: EngineState, now: float) -> Action:
         if state.rating_scan_due:
             return RatingScan()
     return Wait(min(deadlines)) if deadlines else Idle()
-
 
 
 def arm_gate(state: EngineState, now: float) -> EngineState:

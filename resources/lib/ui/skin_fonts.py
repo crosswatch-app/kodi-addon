@@ -28,6 +28,7 @@ Logging (logger 'ui'):
     ui.font_skipped (DEBUG)  the skin's Font.xml is unreadable or oversized
     ui.font_bad_id (WARNING)  an addon id failed the allowlist
 """
+
 from __future__ import annotations
 
 import glob
@@ -122,8 +123,9 @@ def build_include_table(xml_texts: Iterable[str]) -> dict[str, ET.Element]:
     return table
 
 
-def _expand_include(name: str, includes: dict[str, ET.Element],
-                    overrides: dict[str, str], depth: int) -> dict[str, int]:
+def _expand_include(
+    name: str, includes: dict[str, ET.Element], overrides: dict[str, str], depth: int
+) -> dict[str, int]:
     """Expand include `name` into {font_name: size}, resolving $PARAM against the
     param scope (the include's <param> defaults, overridden by `overrides`).
     Bounded and bail-safe: an unknown name, depth past _MAX_INCLUDE_DEPTH, a
@@ -184,8 +186,9 @@ def _expand_include(name: str, includes: dict[str, ET.Element],
     return result
 
 
-def parse_fontset(font_xml_text: str, fontset_id: str = "Default",
-                  includes: dict[str, ET.Element] | None = None) -> dict[str, int]:
+def parse_fontset(
+    font_xml_text: str, fontset_id: str = "Default", includes: dict[str, ET.Element] | None = None
+) -> dict[str, int]:
     """Parse a skin Font.xml into {font_name: size} for the given fontset.
 
     Falls back to the first fontset if `fontset_id` is absent. Fonts without a
@@ -253,7 +256,7 @@ def parse_fontset(font_xml_text: str, fontset_id: str = "Default",
                     continue
                 overrides[pn] = p.text or ""
             for fname, size in _expand_include(sub, includes, overrides, 0).items():
-                result.setdefault(fname, size)   # inline fonts take precedence
+                result.setdefault(fname, size)  # inline fonts take precedence
     return result
 
 
@@ -263,9 +266,23 @@ def parse_fontset(font_xml_text: str, fontset_id: str = "Default",
 # "SymbolList" was nearest to a caption size and rendered a caption with a clock
 # glyph and names in a symbol face).
 _SPECIAL_FONT_HINTS = (
-    "symbol", "icon", "glyph", "flag", "weather", "clock", "lyric", "mono",
-    "arrow", "timeline", "selector", "watched", "wingding", "awesome",
-    "material", "dingbat", "emoji",
+    "symbol",
+    "icon",
+    "glyph",
+    "flag",
+    "weather",
+    "clock",
+    "lyric",
+    "mono",
+    "arrow",
+    "timeline",
+    "selector",
+    "watched",
+    "wingding",
+    "awesome",
+    "material",
+    "dingbat",
+    "emoji",
 )
 
 
@@ -275,8 +292,7 @@ def _is_text_font(name: str) -> bool:
     return not any(hint in low for hint in _SPECIAL_FONT_HINTS)
 
 
-def build_font_map(skin_fonts: dict[str, int],
-                   anchors: dict[str, int] = ANCHOR_SIZES) -> dict[str, str]:
+def build_font_map(skin_fonts: dict[str, int], anchors: dict[str, int] = ANCHOR_SIZES) -> dict[str, str]:
     """Map each anchor font name to the skin's nearest-size TEXT font.
 
     If the skin defines the anchor name itself, it maps to itself. Special-
@@ -296,8 +312,7 @@ def build_font_map(skin_fonts: dict[str, int],
             continue
         # Nearest by absolute size difference; ties break to the smaller size
         # then the name, for determinism.
-        best = min(candidates.items(),
-                   key=lambda kv: (abs(kv[1] - target), kv[1], kv[0]))
+        best = min(candidates.items(), key=lambda kv: (abs(kv[1] - target), kv[1], kv[0]))
         font_map[anchor] = best[0]
     return font_map
 
@@ -307,13 +322,13 @@ def substitute_fonts(xml_text: str, font_map: dict[str, str]) -> str:
     out = xml_text
     for anchor, mapped in font_map.items():
         if anchor != mapped:
-            out = out.replace(f"<font>{anchor}</font>",
-                              f"<font>{mapped}</font>")
+            out = out.replace(f"<font>{anchor}</font>", f"<font>{mapped}</font>")
     return out
 
 
-def cache_key(skin_id: str, skin_version: str, fontset: str,
-              addon_version: str, font_mtime: int, shipped: str = "") -> str:
+def cache_key(
+    skin_id: str, skin_version: str, fontset: str, addon_version: str, font_mtime: int, shipped: str = ""
+) -> str:
     """Stable identity for a generated set (invalidates on any component change).
 
     Includes the skin Font.xml mtime so a hand-edited or forked skin font file
@@ -358,7 +373,7 @@ def _safe_shipped(addon_id: str) -> str:
     break a dialog. If Addon() fails (malformed/unregistered id), derive the
     conventional install path defensively."""
     try:
-        return xbmcaddon.Addon(addon_id).getAddonInfo('path')
+        return xbmcaddon.Addon(addon_id).getAddonInfo("path")
     except Exception:
         return xbmcvfs.translatePath(f"special://home/addons/{addon_id}")
 
@@ -366,12 +381,17 @@ def _safe_shipped(addon_id: str) -> str:
 def _active_skin() -> tuple[str, str]:
     """Return (skin_id, skin_version). Raises if the skin addon is unavailable."""
     skin_id = xbmc.getSkinDir()
-    version = xbmcaddon.Addon(skin_id).getAddonInfo('version')
+    version = xbmcaddon.Addon(skin_id).getAddonInfo("version")
     return skin_id, version
 
 
 def _active_fontset() -> str:
-    request = {"jsonrpc": "2.0", "id": 1, "method": "Settings.GetSettingValue", "params": {"setting": "lookandfeel.font"}}
+    request = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "Settings.GetSettingValue",
+        "params": {"setting": "lookandfeel.font"},
+    }
     try:
         body = json.loads(xbmc.executeJSONRPC(json.dumps(request)))
         value = body.get("result", {}).get("value", "")
@@ -517,8 +537,7 @@ def _generate_into(shipped_path: str, out_base: str, font_map: dict[str, str]) -
         with open(dst_path, "w", encoding="utf-8") as fh:
             fh.write(substitute_fonts(text, font_map))
         _fsync_path(dst_path)
-    shutil.copytree(os.path.join(shipped_path, _MEDIA_DIR),
-                    os.path.join(out_base, _MEDIA_DIR))
+    shutil.copytree(os.path.join(shipped_path, _MEDIA_DIR), os.path.join(out_base, _MEDIA_DIR))
 
 
 def _swap_into_place(tmp: str, out_base: str) -> None:
@@ -563,7 +582,7 @@ def _cleanup_orphans(out_base: str, keep_tmp: str) -> None:
         try:
             age = time.time() - os.path.getmtime(path)
         except OSError:
-            continue                        # gone or unreadable; skip, not fatal
+            continue  # gone or unreadable; skip, not fatal
         if age > _LOCK_STALE_SECS:
             shutil.rmtree(path, ignore_errors=True)
     shutil.rmtree(out_base + ".old", ignore_errors=True)
@@ -580,7 +599,7 @@ def _cleanup_orphans(out_base: str, keep_tmp: str) -> None:
 # change with no skin change is picked up once the memo entry ages out (within
 # _MEMO_TTL below), not immediately; that lag is the accepted tradeoff for
 # skipping the RPC on every dialog open.
-_MEMO: dict[str, tuple[str, str, float]] = {}   # addon_id -> (skin_id, path, ts)
+_MEMO: dict[str, tuple[str, str, float]] = {}  # addon_id -> (skin_id, path, ts)
 _MEMO_TTL = 30.0  # seconds; a skin change flips getSkinDir immediately so a
 # stale memo self-heals within this window even without the skin-id check.
 
@@ -596,13 +615,13 @@ def _compute_generated_path(addon_id: str, skin_id: str) -> str:
     `ensure_generated` only on a memo miss/expiry; `skin_id` is already known
     (from the cheap `xbmc.getSkinDir()` probe) so it is not re-derived here.
     """
-    addon = xbmcaddon.Addon(addon_id)          # inside try: a bad id -> fallback
-    shipped = addon.getAddonInfo('path')
+    addon = xbmcaddon.Addon(addon_id)  # inside try: a bad id -> fallback
+    shipped = addon.getAddonInfo("path")
     _, skin_version = _active_skin()
     fontset = _active_fontset()
     font_xml_path = _find_skin_font_xml()
     if not font_xml_path:
-        return shipped                          # cannot adapt; shipped is valid
+        return shipped  # cannot adapt; shipped is valid
     skin_xml_dir = os.path.dirname(font_xml_path)
     try:
         skin_dir_names = sorted(os.listdir(skin_xml_dir))
@@ -616,11 +635,9 @@ def _compute_generated_path(addon_id: str, skin_id: str) -> str:
     except OSError:
         pass
     font_mtime = int(max(mtimes))
-    key = cache_key(skin_id, skin_version, fontset,
-                    addon.getAddonInfo('version'), font_mtime, _shipped_digest(shipped))
+    key = cache_key(skin_id, skin_version, fontset, addon.getAddonInfo("version"), font_mtime, _shipped_digest(shipped))
 
-    out_base = xbmcvfs.translatePath(
-        f"special://profile/addon_data/{addon_id}/skingen")
+    out_base = xbmcvfs.translatePath(f"special://profile/addon_data/{addon_id}/skingen")
     os.makedirs(os.path.dirname(out_base), exist_ok=True)
     marker = os.path.join(out_base, _MARKER)
 
@@ -638,17 +655,17 @@ def _compute_generated_path(addon_id: str, skin_id: str) -> str:
     font_xml_text = _read_font_xml(font_xml_path)
     if font_xml_text is None:
         _log.debug("ui.font_skipped", skin=skin_id)
-        return shipped                          # unreadable/oversized; shipped is valid
+        return shipped  # unreadable/oversized; shipped is valid
     font_map = build_font_map(parse_fontset(font_xml_text, fontset, includes))
     if all(anchor == mapped for anchor, mapped in font_map.items()):
-        return shipped                          # identity skin: no rewrite needed
+        return shipped  # identity skin: no rewrite needed
 
     lock_path = out_base + ".lock"
     fd = _try_lock(lock_path)
     if fd is None:
-        return shipped                          # another process building; do not block
+        return shipped  # another process building; do not block
     try:
-        if _fresh():                            # built while we waited for the lock
+        if _fresh():  # built while we waited for the lock
             return out_base
         # The lock above is best-effort (see _try_lock's stale-reclaim). A
         # PID-unique temp dir makes a lock race benign: each builder writes
@@ -674,9 +691,7 @@ def _compute_generated_path(addon_id: str, skin_id: str) -> str:
         except Exception:
             shutil.rmtree(tmp, ignore_errors=True)  # no partial tmp left behind
             raise
-        _log.info(
-            "ui.font_generated", skin=skin_id, mapped=",".join(f"{a}={m}" for a, m in sorted(font_map.items()))
-        )
+        _log.info("ui.font_generated", skin=skin_id, mapped=",".join(f"{a}={m}" for a, m in sorted(font_map.items())))
     finally:
         _release_lock(fd, lock_path)
     return out_base
@@ -702,7 +717,7 @@ def ensure_generated(addon_id: str) -> str:
         if not _VALID_ID.match(addon_id or "") or addon_id in (".", ".."):
             _log.warning("ui.font_bad_id")
             return _safe_shipped(addon_id)
-        skin_id = xbmc.getSkinDir()                     # cheap, no RPC
+        skin_id = xbmc.getSkinDir()  # cheap, no RPC
         now = time.monotonic()
         cached = _MEMO.get(addon_id)
         if cached is not None and cached[0] == skin_id and (now - cached[2]) < _MEMO_TTL:
