@@ -407,7 +407,7 @@ def test_cached_gate_sees_worker_pause(tmp_path):
         return file_signature(p)
 
     gate = MarkGate(path, stat)
-    gate.on_settings("conn", True)
+    gate.on_settings("conn")
     assert gate.open() is False
     write_started(path, StartedFile(connection="conn", start_id="s"))
     gate.refresh()
@@ -422,16 +422,17 @@ def test_cached_gate_sees_worker_pause(tmp_path):
     assert stats
 
 
-def test_gate_closed_for_other_connection_or_sync_off(tmp_path):
+def test_gate_closed_for_other_connection_or_a_stopped_start(tmp_path):
     path = str(tmp_path / "started.json")
     write_started(path, StartedFile(connection="conn", start_id="s"))
     gate = MarkGate(path, file_signature)
-    gate.on_settings("other", True)
+    gate.on_settings("other")
     assert gate.open() is False
-    gate.on_settings("conn", False)
-    assert gate.open() is False
-    gate.on_settings("conn", True)
+    gate.on_settings("conn")
     assert gate.open() is True
+    write_started(path, StartedFile(connection="conn", start_id="s", stopped=True))
+    gate.refresh()
+    assert gate.open() is False
 
 
 def test_gate_reads_the_file_only_when_it_changes(tmp_path, monkeypatch):
@@ -441,7 +442,7 @@ def test_gate_reads_the_file_only_when_it_changes(tmp_path, monkeypatch):
     real = local_mod.read_started
     monkeypatch.setattr(local_mod, "read_started", lambda p: reads.append(p) or real(p))
     gate = MarkGate(path, file_signature)
-    gate.on_settings("conn", True)
+    gate.on_settings("conn")
     gate.refresh()
     gate.refresh()
     assert len(reads) == 1

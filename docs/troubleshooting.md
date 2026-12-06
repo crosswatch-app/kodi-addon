@@ -132,8 +132,8 @@ shows below. See [Library sync](library-sync.md) for how sync works.
 
 ### Library sync is off
 
-"Sync this library with CrossWatch" is off, or Set up library sync was not run since pairing
-with this CrossWatch. Turn the setting on if it is off, then run Set up library sync.
+Set up library sync was not run since pairing with this CrossWatch, or library sync was
+stopped on this device. Run Set up library sync.
 
 ### Waiting: something is playing
 
@@ -165,15 +165,15 @@ One of these:
 ### Another device syncs this library
 
 Only one Kodi device per library syncs, and another one was first. Either leave it that way
-(this device keeps reporting playback), or turn "Sync this library with CrossWatch" off on the
-other device. If the other device is paired with a different CrossWatch connection, this one
+(this device keeps reporting playback), or use "Stop library sync on this device" on the other
+device. If the other device is paired with a different CrossWatch connection, this one
 then takes over by itself.
 
 ### Paused: another device syncs this library
 
 Another device paired with this same connection is the sync device, so this one stopped
-asking. To move sync here, turn "Sync this library with CrossWatch" off on the other device,
-then run Set up library sync on this one.
+asking. To move sync here, use "Stop library sync on this device" on the other device, then run
+Set up library sync on this one.
 
 ### Waiting: CrossWatch syncs none of this Kodi's viewers
 
@@ -188,10 +188,10 @@ comes down. One of these:
 
 The line goes away at the next heartbeat after the fix, within five minutes.
 
-### Paused: library sync was turned off
+### Stopped on this device
 
-"Sync this library with CrossWatch" was turned off, then on again. Turning it on alone does not
-restart sync; run Set up library sync.
+Library sync was stopped with "Stop library sync on this device". Run Set up library sync to
+start again.
 
 ### Paused: this device's id changed
 

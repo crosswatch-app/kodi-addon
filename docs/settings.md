@@ -36,9 +36,10 @@ See [Library sync](library-sync.md).
 
 | Setting | Default | What it does |
 |---|---|---|
+| Library sync | | Read-only. Library sync on this device: "Not set up", "On", "Stopped", "Paused: another device syncs this library" or "Paused: this device's id changed". The [status screen](library-sync.md#the-status-screen) has the details. |
 | Set up library sync | | Opens the [setup screen](library-sync.md#set-it-up): who owns what, and Start. |
 | Library sync status | | Opens the [status screen](library-sync.md#the-status-screen). |
-| Sync this library with CrossWatch | On | Counts only once Set up library sync has run Start; while it is off there is no Start. Turning it off stops sync on this device and frees it, so another device can become the sync device. Turning it back on does not restart sync: run Set up library sync. |
+| Stop library sync on this device | | After a yes, stops sync on this device and frees it, so another device can become the sync device. Kodi keeps reporting playback. Run Set up library sync to start again. |
 | Send removals made in Kodi | Off | On: an unwatch or a cleared rating made in Kodi is sent, and one from your services is written into Kodi, when removals are on in the sync pair in CrossWatch too. Off: neither, and sync never removes a watch or a rating. |
 | A shared item counts as watched when | Every owner watched it | Or "Any owner watched it". When Kodi shows an item with several owners as watched. |
 

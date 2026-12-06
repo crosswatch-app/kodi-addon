@@ -16,7 +16,7 @@ from dataclasses import replace
 from resources.lib import connection, paths
 from resources.lib import log as logmod
 from resources.lib.advanced_settings import read_thresholds
-from resources.lib.config import Settings, read_settings
+from resources.lib.config import KEY_SYNC_ENABLED, Settings, read_settings
 from resources.lib.constants import ADDON_ID, SHUTDOWN_DRAIN_SECONDS, TICK_SECONDS
 from resources.lib.device import device_identity
 from resources.lib.kodi import KodiApi, KodiRuntime
@@ -30,7 +30,7 @@ from resources.lib.service.service_monitor import ServiceMonitor
 from resources.lib.service.sync_hooks import SyncHooks
 from resources.lib.storage import JsonViewerStore, PromptMemory, RouteStore
 from resources.lib.sync.engine import SyncEngine, SyncPaths
-from resources.lib.sync.files import Inbox
+from resources.lib.sync.files import Inbox, fill_stopped
 from resources.lib.sync.ids import ensure_sync_ids
 from resources.lib.sync.local import FileIndex, MarkGate, PersonBuffer, file_signature, plays_at_start
 from resources.lib.sync.ping import PingBlocks
@@ -138,6 +138,8 @@ def main() -> None:
     # Library sync: the pieces the service thread and the worker share, made before either.
     ensure_sync_ids(viewer_store)
     sync_paths = SyncPaths.of(kodi)
+    # Before the engine and the ping read it: a 1.1.5 started file takes the old switch's value.
+    fill_stopped(sync_paths.started, kodi.setting(KEY_SYNC_ENABLED) != "false")
     own, files, buffer = OwnWrites(), FileIndex(), PersonBuffer()
     inbox = Inbox(sync_paths.inbox)
     plays = plays_at_start(kodi, time.monotonic())
@@ -169,6 +171,10 @@ def main() -> None:
         viewers=lambda: file_signature(paths.viewers_path(kodi)),
         on_viewers_changed=lambda: ensure_sync_ids(viewer_store),
         script_files=lambda: (file_signature(sync_paths.requests), file_signature(sync_paths.started)),
+        started_path=sync_paths.started,
+        device_id=lambda: queue.device.id,
+        # The controller is built below; the hooks only ping from the tick loop.
+        ping_now=lambda: controller.ping_now(),
     )
     controller = Controller(
         kodi=kodi,

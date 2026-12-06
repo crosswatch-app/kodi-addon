@@ -30,6 +30,7 @@ from resources.lib.sync.files import (
     StatusFile,
     read_started,
     read_status,
+    stop_started,
     write_started,
     write_status,
 )
@@ -98,7 +99,7 @@ class Rig:
     def ready(self) -> None:
         """Started, sync on, quiet, a usable index, the library read."""
         self.engine.begin()
-        self.engine.on_settings(Settings(webhook_base_url=URL, webhook_token="t", sync_enabled=True))
+        self.engine.on_settings(Settings(webhook_base_url=URL, webhook_token="t"))
         self.engine.on_quiet(True)
         snapshot = IndexSnapshot(index=PlaylistIndex(), built_at=1.0, invalidated_at=0.0,
                                  viewers=(Viewer(name="anna", sync_id="kv-a"),))  # fmt: skip
@@ -236,7 +237,7 @@ def test_start_after_the_service_started_brings_sync_up(tmp_path):
     store.open(create=True)
     store.close()
     write_started(rig.paths.started, StartedFile(connection=connection_id(URL), start_id="s"))
-    rig.engine.on_settings(Settings(webhook_base_url=URL, webhook_token="t", sync_enabled=True))
+    rig.engine.on_settings(Settings(webhook_base_url=URL, webhook_token="t"))
     # The service's hooks see the started file change and tell the engine.
     rig.engine.on_request()
     rig.engine.step()
@@ -271,7 +272,7 @@ def test_connection_change_arms_the_gate(tmp_path):
     rig.engine.step()
     before = rig.engine.state.armed_at
     rig.clock.now += 5
-    rig.engine.on_settings(Settings(webhook_base_url=URL, webhook_token="other", sync_enabled=True))
+    rig.engine.on_settings(Settings(webhook_base_url=URL, webhook_token="other"))
     rig.engine.step()
     assert rig.engine.state.armed_at == before + 5
 
@@ -618,11 +619,13 @@ def test_not_sync_device_pauses(tmp_path):
     assert rig.engine.state.paused
 
 
-def test_turning_sync_off_pauses_once_crosswatch_took_it(tmp_path):
+def test_stopping_sync_pauses_once_crosswatch_took_it(tmp_path):
     rig = Rig(tmp_path)
     rig.ready()
     rig.engine.step()
-    rig.engine.on_settings(Settings(webhook_base_url=URL, webhook_token="t", sync_enabled=False))
+    assert stop_started(rig.paths.started)
+    # The service's hooks see the started file change and hand the engine the settings.
+    rig.engine.on_settings(Settings(webhook_base_url=URL, webhook_token="t"))
     rig.engine.on_ping_reply(_reply(False), PingTicket(sent_at=rig.clock.now, enabled=False))
     rig.engine.step()
     started = read_started(rig.paths.started)

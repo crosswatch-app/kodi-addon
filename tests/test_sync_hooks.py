@@ -4,11 +4,12 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
-from resources.lib.config import Settings
+from resources.lib.config import KEY_SYNC_STATE, Settings
+from resources.lib.constants import SYNC_LINE_NOT_SET_UP, SYNC_LINE_ON, SYNC_LINE_STOPPED
 from resources.lib.playlist_index import PlaylistIndex
 from resources.lib.service.sync_hooks import SyncHooks
 from resources.lib.sync.constants import PLAYBACK_QUIET_SECONDS, RATING_SCAN_SECONDS
-from resources.lib.sync.files import StartedFile, write_started
+from resources.lib.sync.files import StartedFile, stop_started, write_started
 from resources.lib.sync.local import FileIndex, MarkGate, PersonBuffer, RecentPlays, file_signature
 from resources.lib.sync.ownership import IndexSnapshot
 from resources.lib.sync.reply import connection_id
@@ -70,7 +71,7 @@ def _hooks(tmp_path, scanning: bool = False, started: bool = True):
     plays = RecentPlays()
     hooks = SyncHooks(kodi=kodi, engine=engine, own=OwnWrites(), plays=plays, files=files,
                       gate=MarkGate(path, file_signature), buffer=buffer, clock=clock, utc_now=lambda: "T")  # fmt: skip
-    hooks.on_settings(Settings(webhook_base_url=URL, webhook_token="t", sync_enabled=True))
+    hooks.on_settings(Settings(webhook_base_url=URL, webhook_token="t"))
     KODIS[id(hooks)] = kodi
     return hooks, engine, clock, buffer, plays, files
 
@@ -195,3 +196,39 @@ def test_window_forwarded(tmp_path):
     hooks, engine, _, _, _, _ = _hooks(tmp_path)
     hooks.on_window(True)
     assert ("on_window", True) in engine.calls
+
+
+def _line_hooks(tmp_path):
+    path = str(tmp_path / "started.json")
+    kodi = FakeKodi(rpc_handlers={"XBMC.GetInfoBooleans": lambda p: {"Library.IsScanningVideo": False}})
+    engine, pings = EngineSpy(), []
+    hooks = SyncHooks(kodi=kodi, engine=engine, own=OwnWrites(), plays=RecentPlays(), files=FileIndex(),
+                      gate=MarkGate(path, file_signature), buffer=PersonBuffer(), clock=Clock(), utc_now=lambda: "T",
+                      script_files=lambda: file_signature(path), started_path=path, device_id=lambda: "box",
+                      ping_now=lambda: pings.append(1))  # fmt: skip
+    return hooks, kodi, path, pings
+
+
+def test_the_sync_line_follows_the_started_file_and_pings_on_a_change(tmp_path):
+    hooks, kodi, path, pings = _line_hooks(tmp_path)
+    snapshot = IndexSnapshot(index=None, built_at=0.0, invalidated_at=0.0, viewers=())
+    hooks.on_settings(Settings(webhook_base_url=URL, webhook_token="t"))
+    hooks.tick(playing=False, snapshot=snapshot)
+    assert kodi.settings[KEY_SYNC_STATE] == f"#{SYNC_LINE_NOT_SET_UP}"
+    write_started(path, StartedFile(connection=connection_id(URL), start_id="s"))
+    hooks.tick(playing=False, snapshot=snapshot)
+    assert kodi.settings[KEY_SYNC_STATE] == f"#{SYNC_LINE_ON}"
+    assert stop_started(path)
+    hooks.tick(playing=False, snapshot=snapshot)
+    assert kodi.settings[KEY_SYNC_STATE] == f"#{SYNC_LINE_STOPPED}"
+    assert len(pings) == 2
+
+
+def test_the_sync_line_is_put_back_after_an_old_settings_copy(tmp_path):
+    hooks, kodi, path, _ = _line_hooks(tmp_path)
+    write_started(path, StartedFile(connection=connection_id(URL), start_id="s"))
+    settings = Settings(webhook_base_url=URL, webhook_token="t")
+    hooks.on_settings(settings)
+    kodi.settings[KEY_SYNC_STATE] = "Not set up"
+    hooks.on_settings(settings)
+    assert kodi.settings[KEY_SYNC_STATE] == f"#{SYNC_LINE_ON}"

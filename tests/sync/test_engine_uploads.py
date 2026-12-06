@@ -317,7 +317,7 @@ def test_inbox_mark_waits_for_a_library_read(tmp_path):
 def test_new_token_builds_a_new_client(tmp_path):
     rig = _after_first_full(tmp_path)
     before = rig.engine._client_cache
-    rig.engine.on_settings(Settings(webhook_base_url=URL, webhook_token="new", sync_enabled=True))
+    rig.engine.on_settings(Settings(webhook_base_url=URL, webhook_token="new"))
     rig.engine.step()
     rig.engine._sync_client()
     assert rig.engine._client_cache is not before

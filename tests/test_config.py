@@ -3,7 +3,6 @@ from __future__ import annotations
 import pytest
 
 from resources.lib.config import (
-    KEY_SYNC_ENABLED,
     KEY_SYNC_SEND_REMOVALS,
     KEY_SYNC_SHARED_RULE,
     Settings,
@@ -133,28 +132,20 @@ def test_when_to_ask_and_the_rating_toggles_are_read():
     assert settings.rating_at_end and settings.rating_shared and settings.rating_write_library
 
 
-def test_the_library_sync_switch_is_on_by_default():
-    # It counts only once Start has run, and no script writes it, so on is the safe default.
+def test_library_sync_settings_default_to_the_safe_choices():
     got = read_settings(FakeKodi())
-    assert got.sync_enabled is True
     assert got.sync_settings == SyncSettings(send_removals=False, shared_rule="everyone")
-
-
-def test_the_library_sync_switch_can_be_turned_off():
-    assert read_settings(FakeKodi(settings={KEY_SYNC_ENABLED: "false"})).sync_enabled is False
 
 
 def test_library_sync_settings_are_read():
     got = read_settings(
         FakeKodi(
             settings={
-                KEY_SYNC_ENABLED: "true",
                 KEY_SYNC_SEND_REMOVALS: "true",
                 KEY_SYNC_SHARED_RULE: "1",
             }
         )
     )
-    assert got.sync_enabled is True
     assert got.sync_settings == SyncSettings(send_removals=True, shared_rule="anyone")
 
 

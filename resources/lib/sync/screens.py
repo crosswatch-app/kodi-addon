@@ -13,8 +13,8 @@ leaves a started file without a record or seed list behind it:
    viewer added later, is never seeded);
 3. the started file, for the current pairing, with a new start_id, not paused, and the
    existing-ratings choice.
-"Sync this library with CrossWatch" is the household's switch, on by default; with it off
-there is no Start.
+"Stop library sync on this device" (run_stop) marks the started file stopped; only the next
+Start clears it.
 A sync.db that can't be opened (damaged, or another add-on version's) is set aside as
 sync.db.bad before step 1. Start never changes a viewer's sync id and sends nothing to
 CrossWatch itself.
@@ -26,7 +26,7 @@ library read. Its choices (assign a shared change, send existing ratings, the an
 rating change) go to the engine as requests in sync_requests.json; it reopens after each one,
 showing the engine's state as of then.
 
-Log events: sync.setup.started, sync.setup.unreadable (info); sync.setup.library_unreadable,
+Log events: sync.setup.started, sync.setup.stopped, sync.setup.unreadable (info); sync.setup.library_unreadable,
 sync.setup.not_saved, sync.setup.record_set_aside (warning).
 """
 
@@ -58,6 +58,7 @@ from resources.lib.sync.files import (
     read_requests,
     read_started,
     read_status,
+    stop_started,
     write_started,
 )
 from resources.lib.sync.ids import ensure_sync_ids
@@ -84,7 +85,6 @@ RATINGS_TICK = 30179
 DEVICE_ID_NOTE = 30180
 TRAKT_WARNING = 30181
 SERVER_ADDON_WARNING = 30245
-SWITCHED_OFF = 30246
 HTTP_WARNING = 30182
 UNREADABLE, UNREADABLE_WHY = 30183, 30184
 NOT_PAIRED = 30186
@@ -230,9 +230,6 @@ def run(kodi: KodiApi, now_utc: Callable[[], str], clock: Callable[[], float]) -
     if not settings.webhook_base_url or not settings.webhook_token:
         kodi.ok(kodi.localised(HEADING), kodi.localised(NOT_PAIRED))
         return
-    if not settings.sync_enabled:
-        kodi.ok(kodi.localised(HEADING), kodi.localised(SWITCHED_OFF))
-        return
     store = JsonViewerStore(paths.viewers_path(kodi))
     viewers = ensure_sync_ids(store)
     if not viewers:
@@ -326,6 +323,39 @@ def main() -> None:
     logmod.configure(log_dir=paths.log_dir(kodi), debug=settings.debug_logging, sink=kodi.log)
     logmod.set_secret(settings.webhook_token)
     run(kodi, lambda: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), time.monotonic)
+
+
+# -- Stop ----------------------------------------------------------------------------------
+
+STOP_HEADING = 30253
+STOP_CONFIRM, NOT_RUNNING, STOP_NOT_SAVED = 30254, 30255, 30256
+
+
+def run_stop(kodi: KodiApi) -> bool:
+    """The settings action: stop library sync on this device after a yes. The service frees
+    the device at CrossWatch with its next ping; playback is reported as before."""
+    started_path = paths.sync_started_path(kodi)
+    started = read_started(started_path)
+    connection = connection_id(read_settings(kodi).webhook_base_url)
+    heading = kodi.localised(STOP_HEADING)
+    if started is None or started.connection != connection or started.stopped:
+        kodi.ok(heading, kodi.localised(NOT_RUNNING))
+        return False
+    if not kodi.confirm(heading, kodi.localised(STOP_CONFIRM)):
+        return False
+    if not stop_started(started_path):
+        kodi.ok(heading, kodi.localised(STOP_NOT_SAVED))
+        return False
+    _log.info("sync.setup.stopped")
+    return True
+
+
+def stop_main() -> None:
+    """The Stop action's entry point."""
+    kodi = KodiRuntime()
+    settings = read_settings(kodi)
+    logmod.configure(log_dir=paths.log_dir(kodi), debug=settings.debug_logging, sink=kodi.log)
+    run_stop(kodi)
 
 
 # -- the status screen -------------------------------------------------------------------

@@ -74,10 +74,9 @@ spinner while the add-on reads the library and the playlists, then:
   is installed (see [Limits](#limits)) or that the paired address is `http://`, so history and
   the token travel unencrypted.
 
-**Start** turns library sync on for this device. **Cancel** changes nothing.
-
-With "Sync this library with CrossWatch" switched off in the add-on settings (it is on unless
-you turned it off), Set up library sync says so and offers no Start.
+**Start** turns library sync on for this device. **Cancel** changes nothing. The "Library
+sync" line in the add-on settings then says "On". To stop again, use **Stop library sync on
+this device** in the same category.
 
 What the first Start does:
 
@@ -262,7 +261,7 @@ as watched. See [Settings](settings.md#library-sync) for each, with its default.
   first). A mark on an item Kodi has since replaced is dropped. The status screen says how many
   were dropped.
 - **On a shared library, another device may be the sync device.** This device then waits, and
-  takes over by itself when that device turns library sync off.
-- **A paused device stays paused** until you run Set up library sync on it again: after "Sync
-  this library with CrossWatch" was turned off, or when CrossWatch says another device of this
+  takes over by itself when that device stops library sync.
+- **A stopped or paused device stays that way** until you run Set up library sync on it again:
+  after "Stop library sync on this device", or when CrossWatch says another device of this
   pairing is the sync device.

@@ -83,7 +83,9 @@ def test_every_string_id_the_code_shows_exists_in_the_language_file():
     ids = {
         name: value
         for name, value in vars(constants).items()
-        if name.startswith(("NOTIFY_", "PROMPT_", "PAIR_", "LINK_", "STATUS_", "UNPAIR_", "MANUAL_", "CONNECTION_"))
+        if name.startswith(
+            ("NOTIFY_", "PROMPT_", "PAIR_", "LINK_", "STATUS_", "UNPAIR_", "MANUAL_", "CONNECTION_", "SYNC_LINE_")
+        )
         and isinstance(value, int)
         and value >= 30000
     }
@@ -126,6 +128,14 @@ def test_pairing_comes_first_and_the_manual_setup_is_advanced():
     assert settings["manual_setup"].findtext("level") == "2"
 
 
+def test_library_sync_shows_its_state_and_a_stop_button_not_a_switch():
+    settings = _settings()
+    assert settings[config.KEY_SYNC_STATE].findtext("enable") == "false"
+    assert settings["sync_stop"].findtext("data") == "RunScript(service.crosswatch,sync_stop)"
+    assert settings["sync_stop"].findtext("control/close") == "true"
+    assert settings[config.KEY_SYNC_ENABLED].findtext("level") == "4"
+
+
 def test_the_old_connection_settings_are_never_shown():
     """Read once to move an older pairing into connection.json; level 4 is Kodi's internal
     level, above anything the settings dialog lists."""
@@ -156,8 +166,8 @@ def test_library_sync_settings_are_off_or_safe_by_default():
         assert node is not None, key
         return (node.text or "").strip()
 
-    # The household's switch, counted only once Start has run.
-    assert default_of(config.KEY_SYNC_ENABLED) == "true"
+    # The old switch keeps its old default, so a 1.1.5 value reads as it was saved.
+    assert default_of(config.KEY_SYNC_ENABLED) == "false"
     assert default_of(config.KEY_SYNC_SEND_REMOVALS) == "false"
     # Position 0 is "every owner watched it", config._SHARED_RULES.
     assert default_of(config.KEY_SYNC_SHARED_RULE) == "0"
