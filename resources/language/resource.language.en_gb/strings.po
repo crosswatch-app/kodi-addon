@@ -23,6 +23,18 @@ msgctxt "#30003"
 msgid "Device id (blank to generate)"
 msgstr ""
 
+msgctxt "#30004"
+msgid "Enter address and token"
+msgstr ""
+
+msgctxt "#30005"
+msgid "Webhook URL, for example http://192.168.1.10:8787/webhook/kodiwatcher"
+msgstr ""
+
+msgctxt "#30006"
+msgid "Webhook token from CrossWatch"
+msgstr ""
+
 msgctxt "#30010"
 msgid "Viewers"
 msgstr ""
@@ -197,6 +209,10 @@ msgstr ""
 
 msgctxt "#30078"
 msgid "The certificate of %s was not accepted. HTTPS needs a certificate from a public certificate authority; a self-signed one does not work."
+msgstr ""
+
+msgctxt "#30079"
+msgid "The connection could not be saved. Check that Kodi can write to its add-on data folder."
 msgstr ""
 
 msgctxt "#30081"
@@ -523,10 +539,6 @@ msgctxt "#30166"
 msgid "Any owner watched it"
 msgstr ""
 
-msgctxt "#30167"
-msgid "Library sync request"
-msgstr ""
-
 msgctxt "#30168"
 msgid "Set up library sync"
 msgstr ""
@@ -829,4 +841,8 @@ msgstr ""
 
 msgctxt "#30245"
 msgid "PlexKodiConnect or Jellyfin for Kodi is installed: its items are left out by their artwork from your server. With its artwork sync off, its direct-path items sync like your own."
+msgstr ""
+
+msgctxt "#30246"
+msgid "Library sync is switched off on this device. Turn on \"Sync this library with CrossWatch\" in the settings first."
 msgstr ""

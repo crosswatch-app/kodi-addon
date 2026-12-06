@@ -160,13 +160,11 @@ class Controller:
                 previous,
                 sync_enabled=settings.sync_enabled,
                 sync_settings=settings.sync_settings,
-                sync_request=settings.sync_request,
             )
             == settings
         )
         if same_apart_from_sync and previous != settings:
-            # Library sync's own settings, and the bump its scripts make after leaving a
-            # request, change nothing the playlist index is built from.
+            # Library sync's own settings change nothing the playlist index is built from.
             return
         self.invalidate_index()
 

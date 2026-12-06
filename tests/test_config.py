@@ -4,14 +4,12 @@ import pytest
 
 from resources.lib.config import (
     KEY_SYNC_ENABLED,
-    KEY_SYNC_REQUEST,
     KEY_SYNC_SEND_REMOVALS,
     KEY_SYNC_SHARED_RULE,
     Settings,
     read_settings,
-    split_token,
-    write_back_pasted_url,
 )
+from resources.lib.connection import Connection, write_connection
 from resources.lib.sync.settings import SyncSettings
 from tests.fakes import FakeKodi
 
@@ -26,7 +24,7 @@ def test_defaults_when_nothing_is_configured():
     assert got.webhook_url() is None
 
 
-def test_webhook_url_is_the_plain_endpoint_without_the_token():
+def test_before_connection_json_the_old_settings_count():
     kodi = FakeKodi(settings={"webhook_base_url": "http://host:8787/webhook/kodiwatcher", "webhook_token": "tok"})
     assert read_settings(kodi).webhook_url() == "http://host:8787/webhook/kodiwatcher"
 
@@ -57,24 +55,23 @@ def test_a_pasted_token_wins_over_the_stored_one():
     assert read_settings(kodi).webhook_token == "new"
 
 
-def test_split_token_keeps_other_query_parameters():
-    assert split_token("http://host/hook?a=1&token=t&b=2") == ("http://host/hook?a=1&b=2", "t")
+def test_connection_json_wins_over_the_old_settings(tmp_path):
+    kodi = FakeKodi(
+        settings={"webhook_base_url": "http://old/webhook/kodiwatcher", "webhook_token": "old"}, root=str(tmp_path)
+    )
+    path = tmp_path / "profile/addon_data/service.crosswatch/connection.json"
+    assert write_connection(str(path), Connection(url="http://new/webhook/kodiwatcher", token="new"))
+    got = read_settings(kodi)
+    assert (got.webhook_base_url, got.webhook_token) == ("http://new/webhook/kodiwatcher", "new")
 
 
-def test_split_token_leaves_a_url_without_a_token_alone():
-    assert split_token("http://host/hook?a=1") == ("http://host/hook?a=1", "")
-
-
-def test_split_token_survives_an_unparseable_url():
-    assert split_token("http://[::1/hook?token=t") == ("http://[::1/hook?token=t", "")
-
-
-def test_the_write_back_stores_token_then_plain_url_and_only_once():
-    kodi = FakeKodi(settings={"webhook_base_url": "http://host/webhook/kodiwatcher?token=tok"})
-    assert write_back_pasted_url(kodi, read_settings(kodi)) is True
-    assert kodi.writes == [("webhook_token", "tok"), ("webhook_base_url", "http://host/webhook/kodiwatcher")]
-    assert write_back_pasted_url(kodi, read_settings(kodi)) is False
-    assert len(kodi.writes) == 2
+def test_an_unpaired_connection_json_still_wins(tmp_path):
+    # After Unpair, an old copy of the settings saved over them must not pair again.
+    kodi = FakeKodi(
+        settings={"webhook_base_url": "http://old/webhook/kodiwatcher", "webhook_token": "old"}, root=str(tmp_path)
+    )
+    assert write_connection(str(tmp_path / "profile/addon_data/service.crosswatch/connection.json"), Connection())
+    assert read_settings(kodi).webhook_url() is None
 
 
 def test_movie_prompts_can_be_switched_off():
@@ -136,11 +133,15 @@ def test_when_to_ask_and_the_rating_toggles_are_read():
     assert settings.rating_at_end and settings.rating_shared and settings.rating_write_library
 
 
-def test_library_sync_is_off_by_default():
+def test_the_library_sync_switch_is_on_by_default():
+    # It counts only once Start has run, and no script writes it, so on is the safe default.
     got = read_settings(FakeKodi())
-    assert got.sync_enabled is False
+    assert got.sync_enabled is True
     assert got.sync_settings == SyncSettings(send_removals=False, shared_rule="everyone")
-    assert got.sync_request == 0
+
+
+def test_the_library_sync_switch_can_be_turned_off():
+    assert read_settings(FakeKodi(settings={KEY_SYNC_ENABLED: "false"})).sync_enabled is False
 
 
 def test_library_sync_settings_are_read():
@@ -150,13 +151,11 @@ def test_library_sync_settings_are_read():
                 KEY_SYNC_ENABLED: "true",
                 KEY_SYNC_SEND_REMOVALS: "true",
                 KEY_SYNC_SHARED_RULE: "1",
-                KEY_SYNC_REQUEST: "4",
             }
         )
     )
     assert got.sync_enabled is True
     assert got.sync_settings == SyncSettings(send_removals=True, shared_rule="anyone")
-    assert got.sync_request == 4
 
 
 def test_an_unknown_shared_rule_reads_as_everyone():

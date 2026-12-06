@@ -10,12 +10,13 @@ from __future__ import annotations
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import replace
 
+from resources.lib import connection, paths
 from resources.lib import log as logmod
-from resources.lib import paths
 from resources.lib.advanced_settings import read_thresholds
-from resources.lib.config import Settings, read_settings, write_back_pasted_url
+from resources.lib.config import Settings, read_settings
 from resources.lib.constants import ADDON_ID, SHUTDOWN_DRAIN_SECONDS, TICK_SECONDS
 from resources.lib.device import device_identity
 from resources.lib.kodi import KodiApi, KodiRuntime
@@ -41,6 +42,21 @@ from resources.lib.sync.writer import OwnWrites
 SYNC_STOP_SECONDS = 2.0
 
 
+class FileWatch:
+    """True once each time a file's signature changes after the first look."""
+
+    def __init__(self, signature: Callable[[], object]) -> None:
+        self._signature = signature
+        self._seen = signature()
+
+    def changed(self) -> bool:
+        seen = self._signature()
+        if seen == self._seen:
+            return False
+        self._seen = seen
+        return True
+
+
 def _timestamp() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
@@ -59,10 +75,8 @@ def apply_settings(
     log: logmod.StructuredLogger,
     hooks: SyncHooks | None = None,
 ) -> None:
-    """Everything a settings change means to a running service, including a new connection."""
+    """Everything a settings change or a new connection.json means to a running service."""
     fresh = read_settings(kodi)
-    # Its own writes wake this again; by then the URL is plain and nothing is written.
-    write_back_pasted_url(kodi, fresh)
     logmod.set_secret(fresh.webhook_token)
     logmod.set_debug(fresh.debug_logging)
     controller.on_settings_changed(fresh, read_thresholds(kodi))
@@ -70,6 +84,8 @@ def apply_settings(
         queue.replace(*delivery.build(fresh))
         controller.ping_now()
         log.info("service.connection_changed", configured=fresh.webhook_url() is not None)
+    else:
+        delivery.restore_status()
     # After the connection: a failing id lookup must not keep events going to the old server.
     device, before = _device(kodi, fresh), queue.device
     if device != before:
@@ -87,13 +103,14 @@ def main() -> None:
     player = PlaybackMonitor(None)  # controller attached below; construction registers the callback target
     kodi = KodiRuntime(player=player)
     settings = read_settings(kodi)
-    write_back_pasted_url(kodi, settings)
     logmod.configure(log_dir=paths.log_dir(kodi), debug=settings.debug_logging, sink=kodi.log)
     # Registered before anything can log: an illegal token makes http.client raise with the
     # value in the message, and that message is logged as a field on a retryable path.
     logmod.set_secret(settings.webhook_token)
     log = logmod.get_logger("service")
     log.info("service.starting", addon=ADDON_ID, version=kodi.addon_version())
+    if connection.migrate(kodi):
+        settings = read_settings(kodi)
 
     # Created here because both sides need it and neither may default it: the queue sets it
     # on stop, the reporter waits on it during a retry backoff.
@@ -151,6 +168,7 @@ def main() -> None:
         utc_now=_timestamp,
         viewers=lambda: file_signature(paths.viewers_path(kodi)),
         on_viewers_changed=lambda: ensure_sync_ids(viewer_store),
+        script_files=lambda: (file_signature(sync_paths.requests), file_signature(sync_paths.started)),
     )
     controller = Controller(
         kodi=kodi,
@@ -192,10 +210,14 @@ def main() -> None:
     # After everything that can raise above: a worker started for a service that then fails
     # to start would outlive it.
     engine.start()
+    # Pair, Link, Unpair and the manual setup write this file, with no settings event.
+    connection_file = FileWatch(lambda: file_signature(paths.connection_path(kodi)))
     reason = "abort"
     try:
         while not monitor.abortRequested():
             try:
+                if connection_file.changed():
+                    apply_settings(kodi, controller, queue, delivery, log, hooks)
                 controller.on_tick(shutting_down=monitor.abortRequested())
                 delivery.publish_status()
             except Exception as exc:

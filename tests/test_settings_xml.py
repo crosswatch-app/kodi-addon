@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from xml.etree import ElementTree
 
-from resources.lib import config, constants
+from resources.lib import config, connection, constants
 from resources.lib.constants import DEFAULT_INDEX_TTL_SECONDS, DEFAULT_PROGRESS_INTERVAL_SECONDS
 
 SETTINGS = Path(__file__).resolve().parents[1] / "resources" / "settings.xml"
@@ -44,8 +44,8 @@ def test_every_label_id_exists_in_the_language_file():
 def test_setting_ids_match_the_config_keys():
     ids = set(_settings())
     for key in (
-        config.KEY_BASE_URL,
-        config.KEY_TOKEN,
+        connection.LEGACY_URL,
+        connection.LEGACY_TOKEN,
         config.KEY_STATUS,
         config.KEY_DEVICE_ID,
         config.KEY_PROGRESS_INTERVAL,
@@ -60,7 +60,6 @@ def test_setting_ids_match_the_config_keys():
         config.KEY_SYNC_ENABLED,
         config.KEY_SYNC_SEND_REMOVALS,
         config.KEY_SYNC_SHARED_RULE,
-        config.KEY_SYNC_REQUEST,
     ):
         assert key in ids, key
 
@@ -84,7 +83,7 @@ def test_every_string_id_the_code_shows_exists_in_the_language_file():
     ids = {
         name: value
         for name, value in vars(constants).items()
-        if name.startswith(("NOTIFY_", "PROMPT_", "PAIR_", "LINK_", "STATUS_", "UNPAIR_"))
+        if name.startswith(("NOTIFY_", "PROMPT_", "PAIR_", "LINK_", "STATUS_", "UNPAIR_", "MANUAL_", "CONNECTION_"))
         and isinstance(value, int)
         and value >= 30000
     }
@@ -97,6 +96,7 @@ def test_the_connection_actions_run_their_scripts():
     settings = _settings()
     assert settings["pair"].findtext("data") == "RunScript(service.crosswatch,pair)"
     assert settings["unpair"].findtext("data") == "RunScript(service.crosswatch,unpair)"
+    assert settings["manual_setup"].findtext("data") == "RunScript(service.crosswatch,manual)"
 
 
 def test_the_connection_actions_close_the_settings_screen_first():
@@ -106,7 +106,7 @@ def test_the_connection_actions_close_the_settings_screen_first():
     the settings from disk and silently undoes a pairing the user was shown as done.
     """
     settings = _settings()
-    for key in ("pair", "unpair"):
+    for key in ("pair", "unpair", "manual_setup"):
         assert settings[key].findtext("control/close") == "true", key
 
 
@@ -114,19 +114,38 @@ def test_the_status_line_cannot_be_edited():
     assert _settings()[config.KEY_STATUS].findtext("enable") == "false"
 
 
-def test_unpair_shows_only_while_a_token_is_set():
-    dependency = _settings()["unpair"].find("dependencies/dependency")
-    assert dependency is not None
-    assert dependency.attrib == {"type": "visible", "setting": config.KEY_TOKEN, "operator": "!is"}
-    assert not (dependency.text or "").strip()
+def test_unpair_is_always_shown():
+    # The pairing is in connection.json now, which no setting dependency can see.
+    assert _settings()["unpair"].find("dependencies") is None
 
 
-def test_pairing_comes_first_and_the_manual_fields_are_advanced():
+def test_pairing_comes_first_and_the_manual_setup_is_advanced():
     settings = _settings()
     order = [s.get("id") for s in ElementTree.parse(SETTINGS).getroot().iter("setting")]
     assert order[:3] == ["pair", config.KEY_STATUS, "unpair"]
-    for key in (config.KEY_BASE_URL, config.KEY_TOKEN):
-        assert settings[key].findtext("level") == "2", key
+    assert settings["manual_setup"].findtext("level") == "2"
+
+
+def test_the_old_connection_settings_are_never_shown():
+    """Read once to move an older pairing into connection.json; level 4 is Kodi's internal
+    level, above anything the settings dialog lists."""
+    settings = _settings()
+    for key in (connection.LEGACY_URL, connection.LEGACY_TOKEN):
+        assert settings[key].findtext("level") == "4", key
+
+
+def test_only_the_status_line_and_the_move_write_settings():
+    """Kodi's add-on info screen can save an old copy of every setting over what a script or
+    the service wrote (connection.py). The status line is put back by the service, and the
+    move clears the old connection settings once; nothing else may write a setting."""
+    lib = Path(__file__).resolve().parents[1] / "resources" / "lib"
+    writers = {
+        str(path.relative_to(lib))
+        for path in lib.rglob("*.py")
+        if ".set_setting(" in path.read_text(encoding="utf-8") and path.name != "kodi.py"
+    }
+    assert writers == {"status.py", "connection.py"}
+    assert "sync_request" not in _settings()
 
 
 def test_library_sync_settings_are_off_or_safe_by_default():
@@ -137,14 +156,9 @@ def test_library_sync_settings_are_off_or_safe_by_default():
         assert node is not None, key
         return (node.text or "").strip()
 
-    assert default_of(config.KEY_SYNC_ENABLED) == "false"
+    # The household's switch, counted only once Start has run.
+    assert default_of(config.KEY_SYNC_ENABLED) == "true"
     assert default_of(config.KEY_SYNC_SEND_REMOVALS) == "false"
     # Position 0 is "every owner watched it", config._SHARED_RULES.
     assert default_of(config.KEY_SYNC_SHARED_RULE) == "0"
     assert [o.text for o in settings[config.KEY_SYNC_SHARED_RULE].iter("option")] == ["0", "1"]
-
-
-def test_the_sync_request_bump_is_never_shown():
-    """Level 4 is Kodi's internal level, above anything the settings dialog lists."""
-    level = _settings()[config.KEY_SYNC_REQUEST].find("level")
-    assert level is not None and level.text == "4"

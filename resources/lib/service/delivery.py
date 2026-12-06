@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Where events go for the current connection settings, rebuilt when they change.
 
-Pairing, a Link, a pasted URL and Unpair all end as a settings change, and this is what
-turns one into a new delivery path without a Kodi restart.
+Pairing, a Link, the manual setup and Unpair all end as a new connection.json, and this is
+what turns one into a new delivery path without a Kodi restart.
 """
 
 from __future__ import annotations
@@ -74,6 +74,9 @@ class Delivery:
         self._route_facts: tuple[Endpoint, RouteFacts] | None = None
         self._on_library_sync = on_library_sync
         self._sync_reply: tuple[Endpoint, dict[str, Any] | None, PingTicket | None] | None = None
+        # The status line as this service last wrote it; None while a new connection waits
+        # for the ping reply that names its instance.
+        self._status: str | None = None
 
     def changed(self, settings: Settings) -> bool:
         return _endpoint(settings) != self._endpoint
@@ -81,8 +84,9 @@ class Delivery:
     def build(self, settings: Settings) -> tuple[EventSink, OutboxLane | None]:
         endpoint = _endpoint(settings)
         url, token = endpoint
+        self._status = None
         if url is None:
-            status.write(self._kodi, status.not_paired(self._kodi))
+            self._write_status(status.not_paired(self._kodi))
             self._endpoint = endpoint
             return LogReporter(), None
         try:
@@ -182,4 +186,17 @@ class Delivery:
         url = endpoint[0]
         if endpoint != self._endpoint or url is None:
             return
-        status.write(self._kodi, status.paired(self._kodi, instance, url))
+        self._write_status(status.paired(self._kodi, instance, url))
+
+    def _write_status(self, text: str) -> None:
+        self._status = text
+        status.write(self._kodi, text)
+
+    def restore_status(self) -> None:
+        """Put the status line back after an old copy of the settings was saved over it.
+
+        Kodi's add-on info screen can save settings it loaded before a pairing
+        (connection.py), which leaves "Not paired" showing for a connection that works.
+        """
+        if self._status is not None:
+            status.write(self._kodi, self._status)

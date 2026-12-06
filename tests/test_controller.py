@@ -1789,10 +1789,9 @@ def _directory_calls(kodi) -> int:
 @pytest.mark.parametrize(
     "change",
     [
-        {"sync_enabled": True},
+        {"sync_enabled": False},
         {"sync_settings": SyncSettings(send_removals=True)},
         {"sync_settings": SyncSettings(shared_rule="anyone")},
-        {"sync_request": 3},
     ],
 )
 def test_sync_only_setting_change_keeps_index(tmp_path, change):

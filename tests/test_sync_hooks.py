@@ -173,10 +173,22 @@ def test_scan_state_seeded_from_kodi_at_start(tmp_path):
     assert [v for n, v in engine.calls if n == "on_scan"] == [True, False]
 
 
-def test_sync_request_bump_tells_the_engine(tmp_path):
+def test_a_script_file_change_tells_the_engine_after_the_first_look(tmp_path):
+    seen: dict[str, object] = {"sig": (None, None)}
     hooks, engine, _, _, _, _ = _hooks(tmp_path)
-    hooks.on_settings(Settings(webhook_base_url=URL, webhook_token="t", sync_enabled=True, sync_request=1))
-    assert ("on_request", None) in engine.calls
+    hooks._script_files = lambda: seen["sig"]
+    snapshot = IndexSnapshot(index=None, built_at=0.0, invalidated_at=0.0, viewers=())
+    # The engine reads both files when it starts: what was there then is no news.
+    hooks.tick(playing=False, snapshot=snapshot)
+    assert ("on_request", None) not in engine.calls
+    # Start writes the started file; a status screen choice the requests file.
+    seen["sig"] = ((1, 2, 3), None)
+    before = len(engine.calls)
+    hooks.tick(playing=False, snapshot=snapshot)
+    hooks.tick(playing=False, snapshot=snapshot)
+    told = [n for n, _ in engine.calls[before:] if n in ("on_settings", "on_request")]
+    # The settings first: the engine reads the started file with them.
+    assert told == ["on_settings", "on_request"]
 
 
 def test_window_forwarded(tmp_path):

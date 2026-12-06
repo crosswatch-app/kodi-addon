@@ -2,8 +2,8 @@
 """The library sync screens, run as settings scripts: "Set up library sync" and "Library sync
 status".
 
-Scripts never call the engine. They leave files for it and bump the sync_request setting so
-the service hears of it.
+Scripts never call the engine. They leave files for it, and the service notices the requests
+file changing on its tick. They write no setting: connection.py says why.
 
 The setup screen reads the library and the playlists itself to show who owns what, and on
 Start writes what the engine starts from, in this order, so a Kodi exit part way never
@@ -11,10 +11,10 @@ leaves a started file without a record or seed list behind it:
 1. sync.db, created when missing;
 2. on the first Start ever, the viewers to seed with Kodi's history (a later Start, or a
    viewer added later, is never seeded);
-3. the sync_enabled setting turned on;
-4. the started file, for the current pairing, with a new start_id, not paused, and the
-   existing-ratings choice;
-5. sync_request bumped.
+3. the started file, for the current pairing, with a new start_id, not paused, and the
+   existing-ratings choice.
+"Sync this library with CrossWatch" is the household's switch, on by default; with it off
+there is no Start.
 A sync.db that can't be opened (damaged, or another add-on version's) is set aside as
 sync.db.bad before step 1. Start never changes a viewer's sync id and sends nothing to
 CrossWatch itself.
@@ -40,7 +40,7 @@ from typing import Any
 
 from resources.lib import log as logmod
 from resources.lib import paths
-from resources.lib.config import KEY_SYNC_ENABLED, KEY_SYNC_REQUEST, Settings, read_settings
+from resources.lib.config import Settings, read_settings
 from resources.lib.kodi import KodiApi, KodiRuntime
 from resources.lib.log import get_logger
 from resources.lib.models import Viewer
@@ -84,6 +84,7 @@ RATINGS_TICK = 30179
 DEVICE_ID_NOTE = 30180
 TRAKT_WARNING = 30181
 SERVER_ADDON_WARNING = 30245
+SWITCHED_OFF = 30246
 HTTP_WARNING = 30182
 UNREADABLE, UNREADABLE_WHY = 30183, 30184
 NOT_PAIRED = 30186
@@ -160,8 +161,8 @@ def start(
     existing_ratings: bool,
     now_utc: str,
 ) -> bool:
-    """Start, in the order the module docstring gives. False when the record or the started
-    file couldn't be written: then sync_request is not bumped, so the service starts nothing."""
+    """Start, in the order the module docstring gives. False when the started file couldn't
+    be written: then the service starts nothing."""
     store = RecordStore(db_path, busy_timeout=10.0)
     try:
         store.open(create=True)
@@ -175,7 +176,6 @@ def start(
         store.set_seed_viewers([v.sync_id for v in viewers if v.sync_id], now_utc)
     finally:
         store.close()
-    kodi.set_setting(KEY_SYNC_ENABLED, "true")
     written = write_started(
         started_path,
         StartedFile(
@@ -186,7 +186,6 @@ def start(
     )
     if not written:
         return False
-    kodi.set_setting(KEY_SYNC_REQUEST, str(settings.sync_request + 1))
     _log.info("sync.setup.started", viewers=len(viewers), existing_ratings=existing_ratings)
     return True
 
@@ -230,6 +229,9 @@ def run(kodi: KodiApi, now_utc: Callable[[], str], clock: Callable[[], float]) -
     settings = read_settings(kodi)
     if not settings.webhook_base_url or not settings.webhook_token:
         kodi.ok(kodi.localised(HEADING), kodi.localised(NOT_PAIRED))
+        return
+    if not settings.sync_enabled:
+        kodi.ok(kodi.localised(HEADING), kodi.localised(SWITCHED_OFF))
         return
     store = JsonViewerStore(paths.viewers_path(kodi))
     viewers = ensure_sync_ids(store)
@@ -485,12 +487,10 @@ def status_request(
 
 
 def _ask(kodi: KodiApi, settings_path: str, request: Request) -> bool:
-    """Leave a request for the engine and bump sync_request so the service hears of it."""
+    """Leave a request for the engine; the service sees the file change on its tick."""
     if not append_request(settings_path, request):
         kodi.ok(kodi.localised(STATUS_HEADING), kodi.localised(NOT_SAVED))
         return False
-    settings = read_settings(kodi)
-    kodi.set_setting(KEY_SYNC_REQUEST, str(settings.sync_request + 1))
     return True
 
 

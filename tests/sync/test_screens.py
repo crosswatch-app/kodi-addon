@@ -4,7 +4,8 @@ import os
 from typing import Any
 
 from resources.lib import paths
-from resources.lib.config import KEY_BASE_URL, KEY_SYNC_ENABLED, KEY_SYNC_REQUEST, KEY_TOKEN, read_settings
+from resources.lib.config import KEY_SYNC_ENABLED, read_settings
+from resources.lib.connection import Connection, write_connection
 from resources.lib.kodi import KodiRpcError
 from resources.lib.models import Viewer
 from resources.lib.storage import JsonViewerStore
@@ -84,26 +85,20 @@ def test_trakt_addon_and_http_warnings():
 def _kodi(tmp_path) -> FakeKodi:
     lib = FakeLibrary()
     lib.add_movie(1, title="Film", year=2001, uniqueid={"tmdb": "1"}, file="/m/1.mkv")
-    kodi = FakeKodi(settings={KEY_BASE_URL: URL, KEY_TOKEN: "tok"}, rpc_handlers=lib.handlers(), root=str(tmp_path))
+    kodi = FakeKodi(rpc_handlers=lib.handlers(), root=str(tmp_path))
+    write_connection(paths.connection_path(kodi), Connection(url=URL, token="tok"))
     return kodi
 
 
-def test_start_writes_everything_in_order_and_bumps_setting(tmp_path):
+def test_start_writes_the_record_and_the_started_file_and_no_setting(tmp_path):
     kodi = _kodi(tmp_path)
     viewers = [Viewer(name="Anna", sync_id="kv-a")]
     db, started = str(tmp_path / "sync.db"), str(tmp_path / "started.json")
-    order: list[str] = []
-    real_set = kodi.set_setting
-
-    def watch(key: str, value: str) -> None:
-        order.append(f"{key}={value}" + (" (started file present)" if os.path.exists(started) else ""))
-        real_set(key, value)
-
-    kodi.set_setting = watch  # type: ignore[method-assign]
-    screens.start(
+    assert screens.start(
         kodi, read_settings(kodi), viewers, db_path=db, started_path=started, existing_ratings=True, now_utc=NOW
     )
-    assert order == [f"{KEY_SYNC_ENABLED}=true", f"{KEY_SYNC_REQUEST}=1 (started file present)"]
+    # Kodi's add-on info screen could save an old copy over any setting written here.
+    assert kodi.writes == []
     file = read_started(started)
     assert file is not None and file.connection == connection_id(URL) and file.existing_ratings and not file.paused
     store = RecordStore(db)
@@ -167,7 +162,17 @@ def test_cancel_writes_nothing(tmp_path):
     _run(kodi, SetupResult(start=False))
     _run(kodi, None)
     assert not os.path.exists(paths.sync_started_path(kodi)) and not os.path.exists(paths.sync_db_path(kodi))
-    assert KEY_SYNC_ENABLED not in kodi.settings
+    assert kodi.writes == []
+
+
+def test_with_sync_switched_off_there_is_no_start(tmp_path):
+    kodi = _kodi(tmp_path)
+    kodi.settings[KEY_SYNC_ENABLED] = "false"
+    JsonViewerStore(paths.viewers_path(kodi)).save([Viewer(name="Anna", sync_id="kv-a")])
+    _run(kodi, SetupResult(start=True))
+    assert kodi.ok_calls == [(f"#{screens.HEADING}", f"#{screens.SWITCHED_OFF}")]
+    assert kodi.sync_setup_requests == []
+    assert not os.path.exists(paths.sync_started_path(kodi))
 
 
 def test_not_paired_says_so(tmp_path):
@@ -255,7 +260,7 @@ def test_a_failed_started_file_write_is_not_reported_as_started(tmp_path, monkey
     JsonViewerStore(paths.viewers_path(kodi)).save([Viewer(name="Anna", sync_id="kv-a")])
     monkeypatch.setattr(screens, "write_started", lambda *a, **k: False)
     _run(kodi, SetupResult(start=True))
-    assert KEY_SYNC_REQUEST not in kodi.settings and kodi.ok_calls and not kodi.notifications
+    assert kodi.writes == [] and kodi.ok_calls and not kodi.notifications
 
 
 def test_an_unusable_record_is_not_reported_as_started(tmp_path, monkeypatch):
@@ -267,7 +272,7 @@ def test_an_unusable_record_is_not_reported_as_started(tmp_path, monkeypatch):
 
     monkeypatch.setattr(RecordStore, "open", busy)
     _run(kodi, SetupResult(start=True))
-    assert KEY_SYNC_ENABLED not in kodi.settings and kodi.ok_calls and not kodi.notifications
+    assert not os.path.exists(paths.sync_started_path(kodi)) and kodi.ok_calls and not kodi.notifications
 
 
 def _status_words(string_id: int) -> str:
@@ -359,7 +364,7 @@ def test_assign_writes_request(tmp_path):
     kodi.sync_status_answers = ["assign:a1"]
     screens.run_status(kodi, lambda: NOW)
     assert _requests(kodi) == [("assign", {"assignment": "a1", "viewers": ["kv-t"]})]
-    assert kodi.settings[KEY_SYNC_REQUEST] == "1" and len(kodi.sync_status_requests) == 2
+    assert kodi.writes == [] and len(kodi.sync_status_requests) == 2
 
 
 def test_assign_skipped_writes_nothing(tmp_path):
@@ -368,7 +373,7 @@ def test_assign_skipped_writes_nothing(tmp_path):
     kodi.who_watched_answer = None
     kodi.sync_status_answers = ["assign:a1"]
     screens.run_status(kodi, lambda: NOW)
-    assert _requests(kodi) == [] and KEY_SYNC_REQUEST not in kodi.settings
+    assert _requests(kodi) == [] and kodi.writes == []
 
 
 def test_send_existing_ratings_writes_request(tmp_path):

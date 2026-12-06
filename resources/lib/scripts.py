@@ -14,6 +14,7 @@ from __future__ import annotations
 REMEMBERED = "remembered"
 PAIR = "pair"
 UNPAIR = "unpair"
+MANUAL = "manual"
 SYNC_SETUP = "sync_setup"
 SYNC_STATUS = "sync_status"
 
@@ -38,6 +39,11 @@ def dispatch(argv: list[str]) -> None:
         from resources.lib.connect import unpair_main
 
         unpair_main()
+        return
+    if MANUAL in arguments:
+        from resources.lib.connect import manual_main
+
+        manual_main()
         return
     if SYNC_SETUP in arguments:
         from resources.lib.sync.screens import main as sync_setup_main

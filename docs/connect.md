@@ -84,24 +84,25 @@ A new address for the same CrossWatch keeps them.
 ## Unpair
 
 "Unpair" stops all reporting from this Kodi: after you confirm, it clears the address and
-token. Completed watches still waiting for delivery are kept, and are sent if you later pair
+token. The button is always shown; on a Kodi that is not paired it changes nothing. Completed watches still waiting for delivery are kept, and are sent if you later pair
 again with the same CrossWatch and it hands out the same token.
 
 ## Manual setup (advanced)
 
-You can set the connection by hand instead of pairing. Switch the settings screen to the
-Advanced level (with the settings level button on Kodi's settings screen) to show
-"Webhook URL" and "Webhook token".
+You can set the connection by hand instead of pairing, for example when CrossWatch offers no
+pairing code. Switch the settings screen to the Advanced level (with the settings level button
+on Kodi's settings screen) to show **Enter address and token**.
 
-![Settings at the Advanced level](https://github.com/user-attachments/assets/e9d8afce-11e0-44ae-ba1c-9ded5f327c1b)
-
-- **Webhook URL**: the full endpoint, such as `http://192.168.1.10:8787/webhook/kodiwatcher`.
-  It is used exactly as typed.
-- **Webhook token**: the token from CrossWatch.
+1. Choose **Enter address and token**. The settings screen closes.
+2. Type the webhook URL: the full endpoint, such as
+   `http://192.168.1.10:8787/webhook/kodiwatcher`. It is used exactly as typed.
+3. Type the token from CrossWatch.
 
 CrossWatch's instance page also offers the URL with `?token=` on the end. You can paste that
-whole URL into "Webhook URL": when you press OK, the add-on moves the token into "Webhook
-token". The token is only ever sent in a request header, never in the URL, so it does not end
-up in proxy logs.
+whole URL in step 2; the add-on then takes the token from it and does not ask for it. The
+token is only ever sent in a request header, never in the URL, so it does not end up in proxy
+logs.
 
-Pairing fills in these same two fields, so editing them changes a paired connection too.
+The new connection replaces any pairing. Leaving either question empty, or a URL that does not
+start with `http://` or `https://`, changes nothing. The Status line shows "Paired with ..."
+once CrossWatch first answers.
