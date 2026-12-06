@@ -17,6 +17,7 @@ UNPAIR = "unpair"
 MANUAL = "manual"
 SYNC_SETUP = "sync_setup"
 SYNC_STATUS = "sync_status"
+SYNC_STOP = "sync_stop"
 
 
 def dispatch(argv: list[str]) -> None:
@@ -49,6 +50,11 @@ def dispatch(argv: list[str]) -> None:
         from resources.lib.sync.screens import main as sync_setup_main
 
         sync_setup_main()
+        return
+    if SYNC_STOP in arguments:
+        from resources.lib.sync.screens import stop_main
+
+        stop_main()
         return
     if SYNC_STATUS in arguments:
         from resources.lib.sync.screens import status_main

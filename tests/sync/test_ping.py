@@ -38,33 +38,30 @@ def _reply(reason: str | None = None, enabled: bool = False) -> SyncReply:
 
 
 def test_block_absent_before_start():
-    assert block_state(None, CONNECTION, sync_enabled=True, device_id="box") == "absent"
+    assert block_state(None, CONNECTION, device_id="box") == "absent"
 
 
 def test_block_absent_for_other_connection():
     started = _started(connection=connection_id("http://other:8787/webhook/kodiwatcher"))
-    assert block_state(started, CONNECTION, sync_enabled=True, device_id="box") == "absent"
+    assert block_state(started, CONNECTION, device_id="box") == "absent"
 
 
 def test_block_enabled_after_start():
-    assert block_state(_started(), CONNECTION, sync_enabled=True, device_id="box") == "enabled"
+    assert block_state(_started(), CONNECTION, device_id="box") == "enabled"
 
 
-def test_block_enabled_false_after_turning_off():
+def test_block_enabled_false_after_stop():
     """Still a block: CrossWatch releases the sync device only on enabled false."""
-    assert block_state(_started(), CONNECTION, sync_enabled=False, device_id="box") == "disabled"
+    assert block_state(_started(stopped=True), CONNECTION, device_id="box") == "disabled"
 
 
 def test_block_disabled_while_paused():
-    assert block_state(_started(paused=True), CONNECTION, sync_enabled=True, device_id="box") == "disabled"
+    assert block_state(_started(paused=True), CONNECTION, device_id="box") == "disabled"
 
 
 def test_default_port_is_the_same_connection():
     started = _started(connection=connection_id("http://nas:80/webhook/kodiwatcher"))
-    assert (
-        block_state(started, connection_id("http://nas/webhook/kodiwatcher"), sync_enabled=True, device_id="box")
-        == "enabled"
-    )
+    assert block_state(started, connection_id("http://nas/webhook/kodiwatcher"), device_id="box") == "enabled"
 
 
 # -- library_sync_block -------------------------------------------------------------------
@@ -160,10 +157,10 @@ def test_device_id_change_never_releases_automatically(tmp_path):
 
 
 def test_changed_device_id_is_disabled_until_start():
-    assert block_state(_started(bound_device="old-id"), CONNECTION, sync_enabled=True, device_id="new-id") == "disabled"
-    assert block_state(_started(bound_device="box"), CONNECTION, sync_enabled=True, device_id="box") == "enabled"
+    assert block_state(_started(bound_device="old-id"), CONNECTION, device_id="new-id") == "disabled"
+    assert block_state(_started(bound_device="box"), CONNECTION, device_id="box") == "enabled"
     # Start clears bound_device, so a new id asks for sync again.
-    assert block_state(_started(), CONNECTION, sync_enabled=True, device_id="new-id") == "enabled"
+    assert block_state(_started(), CONNECTION, device_id="new-id") == "enabled"
 
 
 def test_changed_id_status_only_on_not_sync_device():
@@ -205,7 +202,7 @@ def _blocks(
     )
 
 
-SETTINGS = Settings(webhook_base_url=URL, webhook_token="t", sync_enabled=True)
+SETTINGS = Settings(webhook_base_url=URL, webhook_token="t")
 
 
 def test_no_lookups_before_start(tmp_path):
@@ -224,7 +221,7 @@ def test_blocks_for_the_started_connection(tmp_path):
     assert block["enabled"] is True and block["kodi_version"] == "21.2" and block["jsonrpc_version"] == "13.5.0"
     assert len(block["library_id"]) == 64
     assert ticket.sent_at == 10.0 and ticket.epochs == {} and ticket.connection == CONNECTION
-    assert blocks(Settings(webhook_base_url="http://other:8787/webhook/kodiwatcher", sync_enabled=True)) is None
+    assert blocks(Settings(webhook_base_url="http://other:8787/webhook/kodiwatcher")) is None
 
 
 def test_ping_ticket_carries_epochs(tmp_path):

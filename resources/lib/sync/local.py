@@ -391,11 +391,9 @@ class MarkGate:
         self._mtime: tuple[int, int, int] | None = None
         self._started: StartedFile | None = None
         self._connection = ""
-        self._sync_enabled = False
 
-    def on_settings(self, connection: str, sync_enabled: bool) -> None:
+    def on_settings(self, connection: str) -> None:
         self._connection = connection
-        self._sync_enabled = sync_enabled
         self._mtime = None
         self.refresh()
 
@@ -408,7 +406,7 @@ class MarkGate:
 
     def open(self) -> bool:
         started = self._started
-        if started is None or started.connection != self._connection or not self._sync_enabled or started.paused:
+        if started is None or started.connection != self._connection or started.stopped or started.paused:
             return False
         # Another device id than the one CrossWatch bound: paused until Start, as the worker is.
         return not started.bound_device or started.bound_device == self._device_id()

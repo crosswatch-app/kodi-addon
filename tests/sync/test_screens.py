@@ -3,15 +3,25 @@ from __future__ import annotations
 import os
 from typing import Any
 
+import pytest
+
 from resources.lib import paths
-from resources.lib.config import KEY_SYNC_ENABLED, read_settings
+from resources.lib.config import read_settings
 from resources.lib.connection import Connection, write_connection
 from resources.lib.kodi import KodiRpcError
 from resources.lib.models import Viewer
 from resources.lib.storage import JsonViewerStore
 from resources.lib.sync import items, screens
 from resources.lib.sync.counts import Counts, count_owners
-from resources.lib.sync.files import StartedFile, StatusFile, read_requests, read_started, write_started, write_status
+from resources.lib.sync.files import (
+    StartedFile,
+    StatusFile,
+    read_requests,
+    read_started,
+    stop_started,
+    write_started,
+    write_status,
+)
 from resources.lib.sync.items import Library, LibraryRow, RowKey
 from resources.lib.sync.record import RecordStore
 from resources.lib.sync.reply import connection_id
@@ -165,14 +175,60 @@ def test_cancel_writes_nothing(tmp_path):
     assert kodi.writes == []
 
 
-def test_with_sync_switched_off_there_is_no_start(tmp_path):
+def test_start_after_stop_runs_again(tmp_path):
     kodi = _kodi(tmp_path)
-    kodi.settings[KEY_SYNC_ENABLED] = "false"
     JsonViewerStore(paths.viewers_path(kodi)).save([Viewer(name="Anna", sync_id="kv-a")])
     _run(kodi, SetupResult(start=True))
-    assert kodi.ok_calls == [(f"#{screens.HEADING}", f"#{screens.SWITCHED_OFF}")]
-    assert kodi.sync_setup_requests == []
-    assert not os.path.exists(paths.sync_started_path(kodi))
+    assert stop_started(paths.sync_started_path(kodi))
+    _run(kodi, SetupResult(start=True))
+    started = read_started(paths.sync_started_path(kodi))
+    assert started is not None and not started.stopped
+
+
+def _started_kodi(tmp_path, **fields) -> FakeKodi:
+    kodi = _kodi(tmp_path)
+    write_started(paths.sync_started_path(kodi), StartedFile(connection=connection_id(URL), start_id="s", **fields))
+    return kodi
+
+
+def test_stop_asks_then_marks_the_start_stopped_and_writes_no_setting(tmp_path):
+    kodi = _started_kodi(tmp_path)
+    kodi.confirm_answer = True
+    assert screens.run_stop(kodi) is True
+    started = read_started(paths.sync_started_path(kodi))
+    assert started is not None and started.stopped and started.start_id == "s"
+    assert kodi.confirm_calls[0][1] == f"#{screens.STOP_CONFIRM}"
+    assert kodi.writes == []
+
+
+def test_stop_answered_no_changes_nothing(tmp_path):
+    kodi = _started_kodi(tmp_path)
+    assert screens.run_stop(kodi) is False
+    started = read_started(paths.sync_started_path(kodi))
+    assert started is not None and not started.stopped
+
+
+@pytest.mark.parametrize("state", ["none", "other_pairing", "stopped"])
+def test_stop_without_a_running_sync_says_so(state, tmp_path):
+    if state == "none":
+        kodi = _kodi(tmp_path)
+    elif state == "other_pairing":
+        kodi = _kodi(tmp_path)
+        write_started(paths.sync_started_path(kodi), StartedFile(connection="elsewhere", start_id="s"))
+    else:
+        kodi = _started_kodi(tmp_path, stopped=True)
+    kodi.confirm_answer = True
+    assert screens.run_stop(kodi) is False
+    assert kodi.ok_calls == [(f"#{screens.STOP_HEADING}", f"#{screens.NOT_RUNNING}")]
+    assert kodi.confirm_calls == []
+
+
+def test_a_stop_that_cannot_be_saved_says_so(tmp_path, monkeypatch):
+    kodi = _started_kodi(tmp_path)
+    kodi.confirm_answer = True
+    monkeypatch.setattr(screens, "stop_started", lambda path: False)
+    assert screens.run_stop(kodi) is False
+    assert kodi.ok_calls[-1][1] == f"#{screens.STOP_NOT_SAVED}"
 
 
 def test_not_paired_says_so(tmp_path):

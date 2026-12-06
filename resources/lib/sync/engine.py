@@ -573,10 +573,14 @@ class SyncEngine:
         # goes either.
         moved_id = started is not None and bool(started.bound_device) and started.bound_device != self._device_id()
         self._pause_cause = started.paused_reason if started is not None and started.paused else ""
+        running = bool(on_this and started is not None and not started.stopped)
+        if self._state.started and self._state.sync_enabled and on_this and not running:
+            # The Stop button on this start: the next ping frees the device at CrossWatch.
+            self._turned_off = True
         state = replace(
             self._state,
             started=on_this,
-            sync_enabled=settings.sync_enabled,
+            sync_enabled=running,
             paused=bool(on_this and started is not None and (started.paused or moved_id)),
         )
         moved = previous is not None and (
@@ -584,8 +588,6 @@ class SyncEngine:
         )
         if moved:
             state = plan.on_token_changed(state, self._clock())
-        if previous is not None and previous.sync_enabled and not settings.sync_enabled:
-            self._turned_off = True
         self._state = state
         self._retry_record()
 

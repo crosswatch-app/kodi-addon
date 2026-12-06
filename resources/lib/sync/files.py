@@ -23,7 +23,7 @@ import sqlite3
 import uuid
 from collections.abc import Generator
 from contextlib import closing, contextmanager
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Literal
 
 from resources.lib.log import get_logger
@@ -53,6 +53,9 @@ class StartedFile:
     existing_ratings: bool = False
     existing_ratings_sent: bool = False
     bound_device: str = ""
+    # The household stopped library sync on this device ("Stop library sync on this device");
+    # only a new Start clears it. A file, not a setting: connection.py says why.
+    stopped: bool = False
 
 
 WORKER_FIELDS = frozenset({"paused", "paused_reason", "bound_device", "existing_ratings_sent"})
@@ -79,12 +82,35 @@ def read_started(path: str) -> StartedFile | None:
         existing_ratings=raw.get("existing_ratings") is True,
         existing_ratings_sent=raw.get("existing_ratings_sent") is True,
         bound_device=bound if isinstance(bound, str) else "",
+        stopped=raw.get("stopped") is True,
     )
 
 
 def write_started(path: str, started: StartedFile) -> bool:
     with file_lock(path):
         return _write_json(path, {"version": FILE_VERSION, **asdict(started)})
+
+
+def stop_started(path: str) -> bool:
+    """The Stop button: sync stops on this device until the next Start. False when there is
+    nothing started to stop, or the file could not be written."""
+    with file_lock(path):
+        current = read_started(path)
+        if current is None:
+            return False
+        return _write_json(path, {"version": FILE_VERSION, **asdict(replace(current, stopped=True))})
+
+
+def fill_stopped(path: str, switch_on: bool) -> bool:
+    """Once, for a started file from add-on 1.1.5 or earlier, which has no stopped field: the
+    old "Sync this library with CrossWatch" switch decides it. Every later file carries the
+    field, so an old copy of the settings saved over that switch changes nothing. True when it
+    wrote."""
+    with file_lock(path):
+        raw = _read_json(path, None)
+        if not isinstance(raw, dict) or "stopped" in raw or read_started(path) is None:
+            return False
+        return _write_json(path, {**raw, "stopped": not switch_on})
 
 
 def update_started(path: str, start_id: str, **fields: Any) -> bool:

@@ -22,11 +22,12 @@ import json
 from collections.abc import Callable
 from typing import Any, Protocol
 
+from resources.lib import status
 from resources.lib.config import Settings
 from resources.lib.kodi import KodiApi
 from resources.lib.log import get_logger
 from resources.lib.sync.constants import PLAYBACK_QUIET_SECONDS, RATING_SCAN_SECONDS
-from resources.lib.sync.files import InboxRecord
+from resources.lib.sync.files import InboxRecord, read_started
 from resources.lib.sync.local import FileIndex, MarkGate, PersonBuffer, RecentPlays, classify, update_item
 from resources.lib.sync.ownership import IndexSnapshot
 from resources.lib.sync.reply import connection_id
@@ -72,6 +73,9 @@ class SyncHooks:
         viewers: Callable[[], object] = lambda: None,
         on_viewers_changed: Callable[[], object] = lambda: None,
         script_files: Callable[[], object] = lambda: None,
+        started_path: str = "",
+        device_id: Callable[[], str] = lambda: "",
+        ping_now: Callable[[], object] = lambda: None,
     ) -> None:
         self._kodi = kodi
         self._engine = engine
@@ -90,6 +94,9 @@ class SyncHooks:
         self._script_files = script_files
         self._script_files_seen: object = _UNSEEN
         self._settings: Settings | None = None
+        self._started_path = started_path
+        self._device_id = device_id
+        self._ping_now = ping_now
         self._viewers = viewers
         self._viewers_seen: object = None
         self._on_viewers_changed = on_viewers_changed
@@ -158,8 +165,17 @@ class SyncHooks:
 
     def on_settings(self, settings: Settings) -> None:
         self._settings = settings
-        self._gate.on_settings(connection_id(settings.webhook_base_url), settings.sync_enabled)
+        self._gate.on_settings(connection_id(settings.webhook_base_url))
         self._engine.on_settings(settings)
+        # Also puts the line back after an old copy of the settings was saved over it.
+        self._write_sync_line()
+
+    def _write_sync_line(self) -> None:
+        if self._settings is None or not self._started_path:
+            return
+        started = read_started(self._started_path)
+        connection = connection_id(self._settings.webhook_base_url)
+        status.write_sync(self._kodi, status.sync_line(self._kodi, started, connection, self._device_id()))
 
     # -- the tick ------------------------------------------------------------------------
 
@@ -196,6 +212,9 @@ class SyncHooks:
                 if self._settings is not None:
                     self._engine.on_settings(self._settings)
                 self._engine.on_request()
+                # A Start or a Stop reaches CrossWatch through the ping, so it goes now.
+                self._ping_now()
+            self._write_sync_line()
         if self._scans_read_at is None or now - self._scans_read_at >= RATING_SCAN_SECONDS:
             first = self._scans_read_at is None
             self._scans_read_at = now

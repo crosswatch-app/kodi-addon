@@ -1729,7 +1729,7 @@ def test_the_ping_carries_the_sync_block_and_ticket(tmp_path):
         seen.append(settings)
         return {"version": 1, "enabled": True}, ticket
 
-    settings = Settings(progress_interval_seconds=60, sync_enabled=True)
+    settings = Settings(progress_interval_seconds=60)
     controller = _controller(
         tmp_path, _kodi([]), [Viewer(name="anna")], collector, settings=settings, library_sync_block=blocks
     )
@@ -1772,16 +1772,6 @@ def test_ping_requested_pings_on_the_next_tick(tmp_path):
     assert len(_pings(collector)) == 2
 
 
-def test_turning_sync_off_pings_at_once(tmp_path):
-    collector = Collector()
-    on = Settings(progress_interval_seconds=60, sync_enabled=True)
-    controller = _controller(tmp_path, _kodi([]), [Viewer(name="anna")], collector, settings=on)
-    controller.on_tick()
-    controller.on_settings_changed(replace(on, sync_enabled=False), Thresholds())
-    controller.on_tick()
-    assert len(_pings(collector)) == 2
-
-
 def _directory_calls(kodi) -> int:
     return len([c for c in kodi.calls if c[0] == "Files.GetDirectory"])
 
@@ -1789,7 +1779,6 @@ def _directory_calls(kodi) -> int:
 @pytest.mark.parametrize(
     "change",
     [
-        {"sync_enabled": False},
         {"sync_settings": SyncSettings(send_removals=True)},
         {"sync_settings": SyncSettings(shared_rule="anyone")},
     ],
@@ -1817,7 +1806,7 @@ def test_a_sync_change_with_another_change_invalidates(tmp_path):
     )
     _warm_index(controller, kodi)
     before = _directory_calls(kodi)
-    controller.on_settings_changed(replace(settings, sync_enabled=True, movie_prompts=False), Thresholds())
+    controller.on_settings_changed(replace(settings, movie_prompts=False), Thresholds())
     _warm_index(controller, kodi)
     assert _directory_calls(kodi) > before
 

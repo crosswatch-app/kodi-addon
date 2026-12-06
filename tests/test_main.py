@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import threading
 
 import resources.lib.service.main as main_mod
@@ -10,6 +11,8 @@ from resources.lib.log import get_logger
 from resources.lib.models import Device
 from resources.lib.reporter import HttpReporter, LogReporter
 from resources.lib.service.delivery import Delivery
+from resources.lib.sync.files import StartedFile, read_started, write_started
+from resources.lib.sync.reply import connection_id
 from tests.fakes import FakeKodi
 
 URL = "http://nas:8787/webhook/kodiwatcher"
@@ -194,3 +197,17 @@ def test_a_new_connection_leaves_the_status_to_its_ping_reply(tmp_path):
     kodi = _connected(tmp_path, settings={KEY_STATUS: "Paired with Living room"})
     _apply(tmp_path, kodi)
     assert kodi.settings[KEY_STATUS] == "Paired with Living room"
+
+
+def test_the_service_start_fills_in_a_1_1_5_started_file_from_the_old_switch(tmp_path, monkeypatch):
+    kodi = _connected(tmp_path, settings={"sync_enabled": "false"})
+    path = tmp_path / "profile/addon_data/service.crosswatch/sync_started.json"
+    write_started(str(path), StartedFile(connection=connection_id(URL), start_id="s"))
+    raw = json.loads(path.read_text())
+    del raw["stopped"]
+    path.write_text(json.dumps(raw))
+    monkeypatch.setattr(main_mod, "KodiRuntime", lambda player: kodi)
+    monkeypatch.setattr(main_mod, "ServiceMonitor", _Monitor)
+    main_mod.main()
+    started = read_started(str(path))
+    assert started is not None and started.stopped is True

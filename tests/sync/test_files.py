@@ -15,9 +15,11 @@ from resources.lib.sync.files import (
     StatusFile,
     append_request,
     done_requests,
+    fill_stopped,
     read_requests,
     read_started,
     read_status,
+    stop_started,
     update_started,
     write_started,
     write_status,
@@ -178,3 +180,42 @@ def test_corrupt_inbox_is_set_aside_and_recreated(tmp_path) -> None:
     assert (tmp_path / "sync_inbox.db.corrupt").exists()
     assert inbox.add_many([_record(2)])
     assert [r.kodi_id for r in inbox.pending()] == [2]
+
+
+def test_stop_marks_the_start_stopped_and_keeps_the_rest(tmp_path):
+    path = str(tmp_path / "started.json")
+    write_started(path, StartedFile(connection="c", start_id="s", bound_device="box"))
+    assert stop_started(path) is True
+    started = read_started(path)
+    assert started == StartedFile(connection="c", start_id="s", bound_device="box", stopped=True)
+
+
+def test_stop_without_a_start_writes_nothing(tmp_path):
+    path = str(tmp_path / "started.json")
+    assert stop_started(path) is False
+    assert not (tmp_path / "started.json").exists()
+
+
+@pytest.mark.parametrize(("switch_on", "stopped"), [(True, False), (False, True)])
+def test_a_1_1_5_started_file_takes_the_old_switch_once(switch_on, stopped, tmp_path):
+    path = tmp_path / "started.json"
+    write_started(str(path), StartedFile(connection="c", start_id="s"))
+    raw = json.loads(path.read_text())
+    del raw["stopped"]
+    path.write_text(json.dumps(raw))
+    assert fill_stopped(str(path), switch_on) is True
+    started = read_started(str(path))
+    assert started is not None and started.stopped is stopped
+    # The field is there now: an old settings copy saved over the switch changes nothing.
+    assert fill_stopped(str(path), not switch_on) is False
+    again = read_started(str(path))
+    assert again is not None and again.stopped is stopped
+
+
+def test_a_current_started_file_is_never_filled(tmp_path):
+    path = str(tmp_path / "started.json")
+    write_started(path, StartedFile(connection="c", start_id="s"))
+    assert fill_stopped(path, False) is False
+    started = read_started(path)
+    assert started is not None and started.stopped is False
+    assert fill_stopped(str(tmp_path / "none.json"), False) is False

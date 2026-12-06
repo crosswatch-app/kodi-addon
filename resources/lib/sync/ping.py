@@ -31,7 +31,7 @@ BlockState = Literal["absent", "enabled", "disabled"]
 PauseReason = Literal["not_sync_device", "turned_off"]
 
 
-def block_state(started: StartedFile | None, current_connection: str, sync_enabled: bool, device_id: str) -> BlockState:
+def block_state(started: StartedFile | None, current_connection: str, device_id: str) -> BlockState:
     """Whether the ping carries a block, and whether it asks for sync.
 
     A paired address Start was not run for gets no block: its viewers are new to that
@@ -43,9 +43,9 @@ def block_state(started: StartedFile | None, current_connection: str, sync_enabl
     """
     if started is None or started.connection != current_connection:
         return "absent"
-    if started.paused or (started.bound_device and started.bound_device != device_id):
+    if started.stopped or started.paused or (started.bound_device and started.bound_device != device_id):
         return "disabled"
-    return "enabled" if sync_enabled else "disabled"
+    return "enabled"
 
 
 def library_sync_block(
@@ -83,10 +83,9 @@ def jsonrpc_version(kodi: KodiApi) -> str:
 def pause_reason(block: Mapping[str, Any] | None, reply: SyncReply | None, *, turned_off: bool) -> PauseReason | None:
     """Whether a judged ping should pause this device until its household runs Start again.
 
-    turned_off is true only when the worker saw sync_enabled go from true to false. Start
-    turns the setting on before it writes the started file, and the service reloads settings
-    on its own schedule, so a ping can carry enabled false between the two; pausing on that
-    would undo the Start that was just run.
+    turned_off is true only when the worker saw the started file go from running to stopped
+    (the Stop button). Any other ping that carries enabled false, a paused one for example,
+    must not pause on it, or it would undo a Start run since.
 
     A paused device keeps sending enabled false, so it never takes a library over from
     another device by itself. A 403 from a sync request never pauses: CrossWatch answers an
@@ -145,7 +144,7 @@ class PingBlocks:
     def __call__(self, settings: Settings) -> tuple[dict[str, Any], PingTicket] | None:
         started = read_started(self._started_path)
         connection = connection_id(settings.webhook_base_url)
-        state = block_state(started, connection, settings.sync_enabled, self._device_id())
+        state = block_state(started, connection, self._device_id())
         if state == "absent":
             return None
         block = library_sync_block(

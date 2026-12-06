@@ -26,7 +26,10 @@ KEY_RATING_ASK = "rating_ask"
 KEY_RATING_WHEN = "rating_when"
 KEY_RATING_SHARED = "rating_shared"
 KEY_RATING_WRITE_LIBRARY = "rating_write_library"
+# The old library sync switch, read once to fill in a 1.1.5 started file (sync/files.py
+# fill_stopped); never shown.
 KEY_SYNC_ENABLED = "sync_enabled"
+KEY_SYNC_STATE = "sync_state"
 KEY_SYNC_SEND_REMOVALS = "sync_send_removals"
 KEY_SYNC_SHARED_RULE = "sync_shared_rule"
 
@@ -51,9 +54,6 @@ class Settings:
     rating_at_end: bool = False
     rating_shared: bool = False
     rating_write_library: bool = False
-    # The device switch the ping reports to CrossWatch, the household's own: on by default,
-    # and counted only once Start has run. No script writes it (connection.py says why).
-    sync_enabled: bool = True
     sync_settings: SyncSettings = SyncSettings()
 
     def webhook_url(self) -> str | None:
@@ -95,7 +95,6 @@ def read_settings(kodi: KodiApi) -> Settings:
         rating_at_end=_int(kodi, KEY_RATING_WHEN, 0) == 1,
         rating_shared=_bool(kodi, KEY_RATING_SHARED, False),
         rating_write_library=_bool(kodi, KEY_RATING_WRITE_LIBRARY, False),
-        sync_enabled=_bool(kodi, KEY_SYNC_ENABLED, True),
         sync_settings=SyncSettings(
             send_removals=_bool(kodi, KEY_SYNC_SEND_REMOVALS, False),
             shared_rule=_SHARED_RULES.get(_int(kodi, KEY_SYNC_SHARED_RULE, 0), "everyone"),

@@ -151,18 +151,7 @@ class Controller:
         previous = self._settings
         self._settings = settings
         self._thresholds = thresholds
-        if previous.sync_enabled != settings.sync_enabled:
-            # Turning sync off releases this device at CrossWatch only through a ping, so it
-            # goes now rather than at the end of the interval.
-            self.ping_now()
-        same_apart_from_sync = (
-            replace(
-                previous,
-                sync_enabled=settings.sync_enabled,
-                sync_settings=settings.sync_settings,
-            )
-            == settings
-        )
+        same_apart_from_sync = replace(previous, sync_settings=settings.sync_settings) == settings
         if same_apart_from_sync and previous != settings:
             # Library sync's own settings change nothing the playlist index is built from.
             return

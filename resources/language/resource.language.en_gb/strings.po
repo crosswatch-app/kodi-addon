@@ -676,7 +676,7 @@ msgid "Stopped: the paired CrossWatch has no library sync, or the paired address
 msgstr ""
 
 msgctxt "#30202"
-msgid "Paused: library sync was turned off. Run Set up library sync to start again."
+msgid "Stopped on this device. Run Set up library sync to start again."
 msgstr ""
 
 msgctxt "#30203"
@@ -732,7 +732,7 @@ msgid "{count} ratings changed at once"
 msgstr ""
 
 msgctxt "#30216"
-msgid "Another device syncs this library. Only one device per library can; turn library sync off on one of them."
+msgid "Another device syncs this library. Only one device per library can; stop library sync on one of them."
 msgstr ""
 
 msgctxt "#30217"
@@ -832,7 +832,7 @@ msgid "Whose rating was this?"
 msgstr ""
 
 msgctxt "#30241"
-msgid "Paused: another device syncs this library. Turn library sync off there, then run Set up library sync here."
+msgid "Paused: another device syncs this library. Stop library sync there, then run Set up library sync here."
 msgstr ""
 
 msgctxt "#30242"
@@ -843,6 +843,42 @@ msgctxt "#30245"
 msgid "PlexKodiConnect or Jellyfin for Kodi is installed: its items are left out by their artwork from your server. With its artwork sync off, its direct-path items sync like your own."
 msgstr ""
 
-msgctxt "#30246"
-msgid "Library sync is switched off on this device. Turn on \"Sync this library with CrossWatch\" in the settings first."
+msgctxt "#30247"
+msgid "Library sync"
+msgstr ""
+
+msgctxt "#30248"
+msgid "Not set up"
+msgstr ""
+
+msgctxt "#30249"
+msgid "On"
+msgstr ""
+
+msgctxt "#30250"
+msgid "Stopped"
+msgstr ""
+
+msgctxt "#30251"
+msgid "Paused: another device syncs this library"
+msgstr ""
+
+msgctxt "#30252"
+msgid "Paused: this device's id changed"
+msgstr ""
+
+msgctxt "#30253"
+msgid "Stop library sync on this device"
+msgstr ""
+
+msgctxt "#30254"
+msgid "Stop library sync on this device? Kodi keeps reporting playback, and another device can then sync this library. Run Set up library sync to start again."
+msgstr ""
+
+msgctxt "#30255"
+msgid "Library sync isn't running on this device."
+msgstr ""
+
+msgctxt "#30256"
+msgid "Couldn't stop library sync: the add-on's data couldn't be saved. Try again; if it keeps failing, check the free space on this device."
 msgstr ""
