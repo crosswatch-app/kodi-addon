@@ -10,9 +10,8 @@ Kodi's settings screen to the Advanced level.
 |---|---|---|
 | Pair with CrossWatch | | Connects this Kodi to CrossWatch with a pairing code. See [Pairing](connect.md#pairing). |
 | Status | | Read-only. "Paired with `<instance>` at `<address>`" or "Not paired". See [The Status line](connect.md#the-status-line). |
-| Unpair | | Disconnects this Kodi from CrossWatch. Only shown while connected. |
-| Webhook URL | blank | Advanced level. The CrossWatch endpoint, for a [manual setup](connect.md#manual-setup-advanced). Pairing fills it in. |
-| Webhook token | blank | Advanced level. The token, for a manual setup. Pairing fills it in. |
+| Unpair | | Disconnects this Kodi from CrossWatch. |
+| Enter address and token | | Advanced level. Asks for the webhook URL and token, for a [manual setup](connect.md#manual-setup-advanced) instead of pairing. |
 | Device id (blank to generate) | blank | Advanced level. Identifies this Kodi to CrossWatch. Leave it blank and the add-on makes one. A change takes effect after Kodi restarts. |
 
 The device name CrossWatch shows is Kodi's own, set under Settings > Services > General >
@@ -39,7 +38,7 @@ See [Library sync](library-sync.md).
 |---|---|---|
 | Set up library sync | | Opens the [setup screen](library-sync.md#set-it-up): who owns what, and Start. |
 | Library sync status | | Opens the [status screen](library-sync.md#the-status-screen). |
-| Sync this library with CrossWatch | Off | Start turns it on. Turning it off stops sync on this device and frees it, so another device can become the sync device. Turning it back on does not restart sync: run Set up library sync. |
+| Sync this library with CrossWatch | On | Counts only once Set up library sync has run Start; while it is off there is no Start. Turning it off stops sync on this device and frees it, so another device can become the sync device. Turning it back on does not restart sync: run Set up library sync. |
 | Send removals made in Kodi | Off | On: an unwatch or a cleared rating made in Kodi is sent, and one from your services is written into Kodi, when removals are on in the sync pair in CrossWatch too. Off: neither, and sync never removes a watch or a rating. |
 | A shared item counts as watched when | Every owner watched it | Or "Any owner watched it". When Kodi shows an item with several owners as watched. |
 

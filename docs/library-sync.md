@@ -76,6 +76,9 @@ spinner while the add-on reads the library and the playlists, then:
 
 **Start** turns library sync on for this device. **Cancel** changes nothing.
 
+With "Sync this library with CrossWatch" switched off in the add-on settings (it is on unless
+you turned it off), Set up library sync says so and offers no Start.
+
 What the first Start does:
 
 - What Kodi shows for items with one owner (watched, play count, last played, resume point)
@@ -86,8 +89,7 @@ What the first Start does:
 - Shared items start empty: their owners' services fill them in.
 - A viewer added later starts empty too. Their history comes from their services, never from
   what Kodi shows.
-- It turns on "Sync this library with CrossWatch". A viewer's first full sync follows once
-  CrossWatch syncs that viewer: straight away in a household with one viewer, otherwise once
+- A viewer's first full sync follows once CrossWatch syncs that viewer: straight away in a household with one viewer, otherwise once
   the viewer is linked (see [Link each viewer in CrossWatch](#link-each-viewer-in-crosswatch)).
 - It sends nothing to your services by itself, and changes nothing in Kodi straight away:
   changes come in through the sync that follows.

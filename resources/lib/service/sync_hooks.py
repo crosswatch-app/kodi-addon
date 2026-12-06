@@ -7,7 +7,9 @@ and the add-on's own writes are as they were then, which a later look could not 
 person's mark is buffered here and written to the inbox file on the controller's tick; the
 engine hears only that the inbox has records.
 
-The tick also tells the engine when Kodi turned quiet (nothing played for
+The tick also tells the engine when a settings script left something for it: the requests
+or the started file changed (scripts write no setting; connection.py says why). It also
+tells the engine when Kodi turned quiet (nothing played for
 PLAYBACK_QUIET_SECONDS), a new playlist index, and the scan count, which is resynced from
 Kodi now and then because a scan's end notification can be missed.
 
@@ -31,6 +33,9 @@ from resources.lib.sync.reply import connection_id
 from resources.lib.sync.writer import OwnWrites
 
 _log = get_logger("sync")
+
+# Before the first look at the script files, which only seeds what was there at start.
+_UNSEEN = object()
 
 _SCAN_STARTED = frozenset({"VideoLibrary.OnScanStarted", "VideoLibrary.OnCleanStarted"})
 _SCAN_FINISHED = frozenset({"VideoLibrary.OnScanFinished", "VideoLibrary.OnCleanFinished"})
@@ -66,6 +71,7 @@ class SyncHooks:
         utc_now: Callable[[], str],
         viewers: Callable[[], object] = lambda: None,
         on_viewers_changed: Callable[[], object] = lambda: None,
+        script_files: Callable[[], object] = lambda: None,
     ) -> None:
         self._kodi = kodi
         self._engine = engine
@@ -81,7 +87,9 @@ class SyncHooks:
         self._last_played: float | None = None
         self._quiet: bool | None = None
         self._snapshot: IndexSnapshot | None = None
-        self._sync_request: int | None = None
+        self._script_files = script_files
+        self._script_files_seen: object = _UNSEEN
+        self._settings: Settings | None = None
         self._viewers = viewers
         self._viewers_seen: object = None
         self._on_viewers_changed = on_viewers_changed
@@ -149,12 +157,9 @@ class SyncHooks:
     # -- settings ----------------------------------------------------------------------
 
     def on_settings(self, settings: Settings) -> None:
+        self._settings = settings
         self._gate.on_settings(connection_id(settings.webhook_base_url), settings.sync_enabled)
         self._engine.on_settings(settings)
-        if self._sync_request is not None and settings.sync_request != self._sync_request:
-            # A settings script left a request and bumped the counter.
-            self._engine.on_request()
-        self._sync_request = settings.sync_request
 
     # -- the tick ------------------------------------------------------------------------
 
@@ -180,6 +185,17 @@ class SyncHooks:
             if not first:
                 self._on_viewers_changed()
                 self._engine.on_viewers(now)
+        files = self._script_files()
+        if files != self._script_files_seen:
+            # The engine reads both files when it starts, so the first look only seeds.
+            first = self._script_files_seen is _UNSEEN
+            self._script_files_seen = files
+            if not first:
+                # The engine reads the started file with the settings, so Start reaches it
+                # through them; then the request, which retries a record Start just made.
+                if self._settings is not None:
+                    self._engine.on_settings(self._settings)
+                self._engine.on_request()
         if self._scans_read_at is None or now - self._scans_read_at >= RATING_SCAN_SECONDS:
             first = self._scans_read_at is None
             self._scans_read_at = now

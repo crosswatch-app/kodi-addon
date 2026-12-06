@@ -133,7 +133,7 @@ shows below. See [Library sync](library-sync.md) for how sync works.
 ### Library sync is off
 
 "Sync this library with CrossWatch" is off, or Set up library sync was not run since pairing
-with this CrossWatch. Run Set up library sync.
+with this CrossWatch. Turn the setting on if it is off, then run Set up library sync.
 
 ### Waiting: something is playing
 

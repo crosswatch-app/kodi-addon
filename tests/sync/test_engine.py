@@ -236,7 +236,9 @@ def test_start_after_the_service_started_brings_sync_up(tmp_path):
     store.open(create=True)
     store.close()
     write_started(rig.paths.started, StartedFile(connection=connection_id(URL), start_id="s"))
-    rig.engine.on_settings(Settings(webhook_base_url=URL, webhook_token="t", sync_enabled=True, sync_request=1))
+    rig.engine.on_settings(Settings(webhook_base_url=URL, webhook_token="t", sync_enabled=True))
+    # The service's hooks see the started file change and tell the engine.
+    rig.engine.on_request()
     rig.engine.step()
     assert not rig.engine.state.record_missing and rig.engine.state.started
 
