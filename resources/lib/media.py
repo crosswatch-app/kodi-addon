@@ -227,6 +227,7 @@ class MediaResolver:
             show_library_id=media.show_library_id,
             source=media.source,
             ids=",".join(sorted(media.show_ids)) or "none",
+            episode_ids=",".join(sorted(media.episode_ids)) or "none",
         )
         return Resolution(media, "ok")
 
