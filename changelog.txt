@@ -1,6 +1,65 @@
 CrossWatch for Kodi Changelog
 =============================
 
+v1.1.6 (2026-12-07)
+-------------------
+Bug Fixes:
+  - Fixed: OK on Kodi's add-on info screen (Add-ons > My add-ons >
+    CrossWatch for Kodi > Configure) could wipe the pairing and switch
+    library sync off (#103). That screen loads its own copy of the
+    settings once and saves it on OK, over anything Pair, Link, Start
+    or the service wrote since (GUIDialogAddonInfo keeps m_localAddon;
+    CAddonMgr::ReloadSettings reloads only one instance). Values a
+    script writes no longer live in settings.xml: the connection is in
+    connection.json (resources/lib/connection.py), moved once from
+    webhook_base_url/webhook_token on the service's first start; Start
+    and the status screen write no setting (the sync_request counter
+    is gone); the service watches sync_started.json and
+    sync_requests.json by file signature and replays the settings to
+    the engine on a change. A test fails if any module other than
+    status.py and connection.py calls set_setting.
+  - Fixed: after a save, Kodi reloads only one live Addon object per
+    add-on (CAddonMgr::ReloadSettings, the first registered), which
+    need not be the service's, so a setting saved from the add-on info
+    screen could stay unseen by the running service, and the status
+    line restore compared against that stale copy and wrote nothing.
+    apply_settings now reads through a new Addon object
+    (KodiApi.reload_settings) on every change.
+  - Fixed: on skins other than Estuary the windows took the skin font
+    nearest in size and nothing else. On Arctic Zephyr Martian under
+    OSMC that meant OSMC's injected osmc_addon_* NotoSans fonts, an
+    uppercase-styled font that capitalised names and cut button labels
+    off, and regular faces for headings. build_font_map now counts a
+    wrong weight and a family other than the skin's main one as extra
+    size difference, and takes a case-changing font only as a last
+    resort (SkinFont; _MAPPING_REVISION in the cache key rebuilds
+    existing sets).
+  - Fixed: the setup window's ratings toggle took its tick box
+    position and text alignment from the skin's radiobutton defaults;
+    Martian's put the box outside the window. The window sets them.
+
+Improvements:
+  - The "Sync this library with CrossWatch" switch is gone. A
+    read-only Library sync line shows the real state (Not set up, On,
+    Stopped, or why it is paused) and "Stop library sync on this
+    device" stops it; stopped is kept in sync_started.json, filled
+    once from the old switch on a device updated from 1.1.5.
+  - Manual setup is one advanced button, "Enter address and token",
+    instead of two fields; a pasted ?token= URL still works. Unpair is
+    always shown.
+  - Set up library sync shows a progress dialog with counts per step
+    and a Cancel button instead of the busy spinner. Its counts read
+    episodes without uniqueid, which Kodi answers with one database
+    query per row (VideoLibrary.cpp, GetUniqueIDs); the library read
+    on the test library went from about 13 s to 4 s. sync.setup.read
+    logs the timings.
+
+Internal:
+  - The tree is formatted with ruff format, checked in CI and
+    pre-commit; pytest turns warnings into errors (#59). The suite
+    runs in parallel with pytest-xdist.
+  - ruff 0.17.6, zensical 0.1.3.
+
 v1.1.5 (2026-11-29)
 -------------------
 Improvements:
