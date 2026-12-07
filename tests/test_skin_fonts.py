@@ -10,11 +10,20 @@ import pytest
 import resources.lib.ui.skin_fonts as sf
 from resources.lib.ui.skin_fonts import (
     ANCHOR_SIZES,
+    SkinFont,
     build_font_map,
     cache_key,
     parse_fontset,
     substitute_fonts,
 )
+
+
+def _sizes(fonts: dict[str, SkinFont]) -> dict[str, int]:
+    return {name: font.size for name, font in fonts.items()}
+
+
+def _faces(sizes: dict[str, int]) -> dict[str, SkinFont]:
+    return {name: SkinFont(size) for name, size in sizes.items()}
 
 
 @pytest.fixture(autouse=True)
@@ -51,7 +60,8 @@ def test_anchor_sizes():
 
 def test_parse_default_fontset():
     fonts = parse_fontset(_SAMPLE, "Default")
-    assert fonts == {"font10": 23, "Mini": 24, "LargeNew": 44}
+    assert _sizes(fonts) == {"font10": 23, "Mini": 24, "LargeNew": 44}
+    assert fonts["LargeNew"] == SkinFont(44, "b.ttf", "bold")
 
 
 def test_parse_skips_zero_and_missing_size():
@@ -60,11 +70,11 @@ def test_parse_skips_zero_and_missing_size():
 
 
 def test_parse_named_fontset():
-    assert parse_fontset(_SAMPLE, "Other") == {"x": 99}
+    assert _sizes(parse_fontset(_SAMPLE, "Other")) == {"x": 99}
 
 
 def test_parse_unknown_fontset_falls_back_to_first():
-    assert parse_fontset(_SAMPLE, "Missing") == {"font10": 23, "Mini": 24, "LargeNew": 44}
+    assert _sizes(parse_fontset(_SAMPLE, "Missing")) == {"font10": 23, "Mini": 24, "LargeNew": 44}
 
 
 def test_parse_garbage_returns_empty():
@@ -93,7 +103,7 @@ def test_parse_drops_font_names_with_metacharacters():
         "<font><name>font10</name><size>23</size></font>"
         "</fontset></fonts>"
     )
-    assert parse_fontset(injected, "Default") == {"font10": 23}
+    assert _sizes(parse_fontset(injected, "Default")) == {"font10": 23}
 
 
 def test_parse_rejects_oversized_input():
@@ -148,13 +158,13 @@ def test_generate_into_copies_all_shipped_subdirs():
 
 def test_build_font_map_identity_when_anchor_present():
     # A skin that defines our anchor names maps each to itself.
-    assert build_font_map(dict(ANCHOR_SIZES)) == {a: a for a in ANCHOR_SIZES}
+    assert build_font_map(_faces(ANCHOR_SIZES)) == {a: a for a in ANCHOR_SIZES}
 
 
 def test_build_font_map_nearest_size():
     # A skin with only font13 numbered, plus its own named fonts.
     skin = {"font13": 30, "Mini": 24, "Small20": 17, "LargeNew": 44, "Large": 38}
-    m = build_font_map(skin)
+    m = build_font_map(_faces(skin))
     assert m["font40_title"] == "Large"  # 40 -> 38 (nearest, beats 44)
     assert m["font32_title"] == "font13"  # 32 -> 30 (nearest, beats 38)
     assert m["font30_title"] == "font13"  # 30 -> 30 exact
@@ -166,7 +176,7 @@ def test_build_font_map_nearest_size():
 def test_build_font_map_skips_special_fonts():
     # A symbol/icon font that is nearest by SIZE must not be chosen for text.
     skin = {"font13": 30, "SymbolList": 25, "Mini": 24}
-    m = build_font_map(skin)
+    m = build_font_map(_faces(skin))
     assert m["font12"] == "Mini"  # 25 -> Mini(24), not SymbolList(25) despite the exact size
     assert "SymbolList" not in m.values()
 
@@ -344,11 +354,11 @@ _INCLUDE_FONTS = """<includes>
 def test_parse_fontset_resolves_parameterized_include():
     tbl = sf.build_include_table([_INCLUDE_FONTS])
     fonts = sf.parse_fontset(_INCLUDE_FONTSET, "Default", tbl)
-    assert fonts["font10"] == 21
-    assert fonts["font13"] == 28
-    assert fonts["font_head"] == 38
+    assert fonts["font10"] == SkinFont(21)
+    assert fonts["font13"] == SkinFont(28)
+    assert fonts["font_head"] == SkinFont(38)
     # nested include resolves its own literal-size font
-    assert fonts["font_main_iconic"] == 30
+    assert fonts["font_main_iconic"] == SkinFont(30, "fa.ttf")
 
 
 def test_parse_fontset_skips_unresolvable_font_but_keeps_rest():
@@ -385,7 +395,7 @@ def test_expand_include_ignores_conditional_includes():
     )
     tbl = sf.build_include_table([xml])
     out = sf._expand_include("A", tbl, {}, 0)
-    assert out == {"font13": 28}  # conditional branch skipped
+    assert _sizes(out) == {"font13": 28}  # conditional branch skipped
 
 
 def test_expand_include_allowlists_resolved_names():
@@ -396,7 +406,7 @@ def test_expand_include_allowlists_resolved_names():
         "</definition></include></includes>"
     )
     tbl = sf.build_include_table([xml])
-    assert sf._expand_include("A", tbl, {}, 0) == {"font13": 28}
+    assert _sizes(sf._expand_include("A", tbl, {}, 0)) == {"font13": 28}
 
 
 def test_expand_include_allowlists_param_assembled_name():
@@ -412,7 +422,7 @@ def test_expand_include_allowlists_param_assembled_name():
         "</definition></include></includes>"
     )
     tbl = sf.build_include_table([xml])
-    assert sf._expand_include("A", tbl, {}, 0) == {"font13": 28}
+    assert _sizes(sf._expand_include("A", tbl, {}, 0)) == {"font13": 28}
 
 
 def test_parse_fontset_inline_and_include_merge_inline_wins():
@@ -424,8 +434,8 @@ def test_parse_fontset_inline_and_include_merge_inline_wins():
     inc = "<includes><include name='Foo'><definition><font><name>font13</name><size>28</size></font><font><name>font10</name><size>21</size></font></definition></include></includes>"
     tbl = sf.build_include_table([inc])
     fonts = sf.parse_fontset(xml, "Default", tbl)
-    assert fonts["font13"] == 99  # inline definition wins
-    assert fonts["font10"] == 21
+    assert fonts["font13"].size == 99  # inline definition wins
+    assert fonts["font10"].size == 21
 
 
 def test_font_relevant_xml_filters():
@@ -851,3 +861,114 @@ def test_a_changed_or_added_window_rebuilds_the_set_without_a_version_bump(skin_
     sf._compute_generated_path("service.crosswatch", "skin.example")
     built = os.path.join(skin_env["out"], "resources", "skins", "Default", "1080i")
     assert "crosswatch-new.xml" in os.listdir(built)
+
+
+def _font(name: str, size: int, filename: str, style: str = "") -> str:
+    return f"<font><name>{name}</name><filename>{filename}</filename><size>{size}</size><style>{style}</style></font>"
+
+
+# Arctic: Zephyr Martian's text fonts on OSMC, which adds its osmc_addon_* fonts to every
+# skin's Font.xml.
+_ROBOTO = "RobotoNotoCJKsc-{}.ttf"
+_MARTIAN = (
+    "<fonts><fontset id='Default (Unicode)'>"
+    + _font("LargeBold", 46, _ROBOTO.format("Bold"))
+    + _font("Large", 46, _ROBOTO.format("Regular"))
+    + _font("Lyrics", 46, _ROBOTO.format("Light"))
+    + _font("Medium", 36, _ROBOTO.format("Regular"))
+    + _font("MediumBold", 36, _ROBOTO.format("Bold"))
+    + _font("Small", 28, _ROBOTO.format("Regular"))
+    + _font("SmallBold", 28, _ROBOTO.format("Bold"))
+    + _font("Tiny", 25, _ROBOTO.format("Regular"))
+    + _font("TinyPlot", 25, _ROBOTO.format("Regular"))
+    + _font("TinyBold", 25, _ROBOTO.format("Bold"))
+    + _font("Home", 30, _ROBOTO.format("Bold"), "uppercase")
+    + _font("HomeLarge", 34, _ROBOTO.format("Bold"), "uppercase")
+    + _font("WeatherTemp", 32, _ROBOTO.format("Bold"))
+    + _font("font13", 28, _ROBOTO.format("Regular"))
+    + _font("osmc_addon_Med", 38, "NotoSans-Regular.ttf")
+    + _font("osmc_addon_Small", 33, "NotoSans-Regular.ttf")
+    + _font("osmc_addon_720_XLarge", 32, "NotoSans-Regular.ttf")
+    + _font("osmc_addon_720_Large", 29, "NotoSans-Regular.ttf")
+    + _font("osmc_addon_720_font13", 14, "Arial.ttf")
+    + "</fontset></fonts>"
+)
+
+
+def test_martian_headings_take_the_skins_own_bold_faces():
+    m = build_font_map(parse_fontset(_MARTIAN, "Default (Unicode)"))
+    assert m == {
+        "font40_title": "MediumBold",
+        "font32_title": "SmallBold",
+        "font30_title": "SmallBold",
+        "font25_title": "TinyBold",
+        "font13": "font13",
+        "font12": "Tiny",
+    }
+
+
+def test_a_font_that_changes_case_is_taken_only_when_nothing_else_is_left():
+    shouting = {"Home": SkinFont(30, "a-Bold.ttf", "uppercase"), "Far": SkinFont(60, "a-Regular.ttf")}
+    assert build_font_map(shouting)["font30_title"] == "Far"
+    assert build_font_map({"Home": SkinFont(30, "a-Bold.ttf", "bold uppercase")})["font30_title"] == "Home"
+
+
+def test_a_heading_takes_a_bold_face_near_its_size_over_an_exact_regular_one():
+    skin = {"Regular30": SkinFont(30, "a-Regular.ttf"), "Bold27": SkinFont(27, "a-Bold.ttf")}
+    assert build_font_map(skin)["font30_title"] == "Bold27"
+    assert build_font_map(skin)["font13"] == "Regular30"
+
+
+def test_a_bold_style_counts_as_bold():
+    # Estuary's way: a regular file drawn bold by Kodi.
+    skin = {"Plain": SkinFont(30, "NotoSans-Regular.ttf"), "Title": SkinFont(31, "NotoSans-Regular.ttf", "bold")}
+    assert build_font_map(skin)["font30_title"] == "Title"
+
+
+def test_a_face_far_from_the_size_loses_to_the_right_size():
+    skin = {"Regular30": SkinFont(30, "a-Regular.ttf"), "Bold45": SkinFont(45, "a-Bold.ttf")}
+    assert build_font_map(skin)["font30_title"] == "Regular30"
+
+
+def test_light_and_italic_faces_are_the_wrong_weight_for_body_text():
+    skin = {
+        "Light": SkinFont(25, "Roboto-Light.ttf"),
+        "Italic": SkinFont(25, "Roboto-Regular.ttf", "italic"),
+        "Body": SkinFont(23, "Roboto-Regular.ttf"),
+    }
+    assert build_font_map(skin)["font12"] == "Body"
+
+
+def test_without_file_names_only_size_and_weight_count():
+    assert build_font_map({"A": SkinFont(38), "B": SkinFont(46, "", "bold")})["font40_title"] == "B"
+    assert build_font_map({"A": SkinFont(38), "B": SkinFont(46)})["font40_title"] == "A"
+
+
+@pytest.mark.parametrize(
+    ("filename", "family"),
+    [
+        ("RobotoNotoCJKsc-Bold.ttf", "robotonotocjksc"),
+        ("NotoSans-Regular.ttf", "notosans"),
+        ("Roboto_SemiBoldItalic.ttf", "roboto"),
+        ("fonts/RobotoCondensed-Light.ttf", "robotocondensed"),
+        ("special://skin/fonts\\Arial.ttf", "arial"),
+        ("", ""),
+    ],
+)
+def test_family_strips_weight_and_style_words(filename, family):
+    assert sf._family(filename) == family
+
+
+def test_include_fonts_keep_file_and_style_through_params():
+    xml = (
+        "<includes><include name='A'><param name='file'>Roboto-Bold.ttf</param><definition>"
+        "<font><name>Head</name><filename>$PARAM[file]</filename><size>32</size><style>bold</style></font>"
+        "<font><name>Odd</name><filename>$VAR[Dynamic]</filename><size>20</size></font>"
+        "</definition></include></includes>"
+    )
+    fonts = sf._expand_include("A", sf.build_include_table([xml]), {}, 0)
+    assert fonts == {"Head": SkinFont(32, "Roboto-Bold.ttf", "bold"), "Odd": SkinFont(20)}
+
+
+def test_cache_key_names_the_mapping_revision():
+    assert cache_key("skin.x", "1.0", "Default", "2.0", 1000).endswith(f"|map@{sf._MAPPING_REVISION}")

@@ -23,8 +23,8 @@ With only one viewer, everything is credited to that viewer and nothing is asked
 
 !!! note "Tested on"
 
-    Kodi 21.3 (Omega) and the Kodi 22 (Piers) release candidate, with the Estuary and
-    Arctic Zephyr Mod skins. Kodi on Android and other skins have not been tested yet. Library
+    Kodi 21.3 (Omega) and the Kodi 22 (Piers) release candidate, with the Estuary,
+    Arctic Zephyr Mod and Arctic Zephyr Martian skins. Kodi on Android and other skins have not been tested yet. Library
     sync has been tested on Kodi 21.3 so far.
 
 ## Requirements
