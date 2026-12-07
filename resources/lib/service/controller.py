@@ -635,6 +635,7 @@ class Controller:
                     counter=counter_text(self._kodi.localised, index, total),
                     autoclose_seconds=RATING_AUTOCLOSE_SECONDS,
                     close_on_playback=True,
+                    start_score=self._settings.rating_start,
                 )
                 if not self.rating_run_open:
                     self.rating_run_open = True

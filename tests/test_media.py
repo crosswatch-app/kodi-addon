@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 
+from resources.lib import log as logmod
 from resources.lib.media import MediaResolver, strip_credentials
 from tests.fakes import FakeKodi
 
@@ -381,3 +382,27 @@ def test_resolved_item_carries_its_play_count():
     MediaResolver(kodi).resolve()
     asked = [params["properties"] for method, params in kodi.calls if method == "Player.GetItem"]
     assert asked and "playcount" in asked[0]
+
+
+@pytest.fixture
+def log_lines():
+    logmod.reset()
+    captured: list[str] = []
+    logmod.configure(log_dir=None, debug=False, sink=lambda msg, level: captured.append(msg))
+    yield captured
+    logmod.reset()
+
+
+def test_the_resolved_line_names_the_kinds_of_id_found_never_their_values(log_lines):
+    item = {"item": {**EPISODE_ITEM["item"], "uniqueid": {"tvdb": "4711"}}}
+    MediaResolver(_kodi(item=item)).resolve()
+    [line] = [line for line in log_lines if "media.resolved" in line]
+    assert "ids=imdb,tmdb,tvdb" in line and "episode_ids=tvdb" in line
+    assert "4711" not in line and "83462" not in line
+
+
+def test_an_episode_without_any_id_says_none(log_lines):
+    item = {"item": {**EPISODE_ITEM["item"], "tvshowid": -1, "uniqueid": {}}}
+    MediaResolver(_kodi(item=item)).resolve()
+    [line] = [line for line in log_lines if "media.resolved" in line]
+    assert "ids=none" in line and "episode_ids=none" in line

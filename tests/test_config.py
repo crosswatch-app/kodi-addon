@@ -132,6 +132,11 @@ def test_when_to_ask_and_the_rating_toggles_are_read():
     assert settings.rating_at_end and settings.rating_shared and settings.rating_write_library
 
 
+@pytest.mark.parametrize(("stored", "start"), [("", 0), ("0", 0), ("7", 7), ("10", 10), ("12", 10), ("-3", 0)])
+def test_the_rating_start_is_a_score_or_skip(stored, start):
+    assert read_settings(FakeKodi(settings={"rating_start": stored})).rating_start == start
+
+
 def test_library_sync_settings_default_to_the_safe_choices():
     got = read_settings(FakeKodi())
     assert got.sync_settings == SyncSettings(send_removals=False, shared_rule="everyone")

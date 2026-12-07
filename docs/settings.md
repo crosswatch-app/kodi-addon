@@ -26,6 +26,7 @@ Device name.
 | Ask who watched a film | On | Off: films that playlists and profiles do not settle are sent with no viewer instead of asking. |
 | Ask for a rating | Off | Films, Episodes, or Films and episodes: ask for a score after a finished watch. See [Rating](rating.md). |
 | When to ask | After each watch | Only shown when rating is on. "At the end, for everything watched" saves the questions until playback stops for good. |
+| Rating window starts on | Skip | Only shown when rating is on. A score from 1 to 10: the rating window opens with that score selected, so OK sends it at once. Skip: OK straight away sends nothing. |
 | Shared rating | Off | Only shown when rating is on. One question for everyone who watched, instead of one each. |
 | Write the rating to Kodi's library | Off | Only shown when rating is on. Also sets Kodi's own user rating. See [Kodi's own rating](rating.md#kodis-own-rating). |
 | Skip PlexKodiConnect playback | On | Playback through PlexKodiConnect is not reported, so that a household also running CrossWatch's Plex watcher does not count it twice. Off: it is reported, marked as PlexKodiConnect playback. Not yet tested against a real PlexKodiConnect. |
