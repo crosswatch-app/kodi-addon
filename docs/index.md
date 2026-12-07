@@ -1,14 +1,20 @@
 # CrossWatch for Kodi
 
-A Kodi service add-on that reports what you watch to your own
-[CrossWatch](https://github.com/cenodude/CrossWatch), including **who** in the household
-watched it. CrossWatch then syncs each person's watch history to their own Trakt, Simkl,
-Plex, Emby or Jellyfin account, so a household sharing one Kodi profile does not end up
-sharing one watch history. See the [CrossWatch wiki](https://wiki.crosswatch.app) for how
-CrossWatch itself is set up.
+Everyone in the household keeps their own watch history, in Kodi and on their own services.
+This Kodi add-on connects Kodi to your own [CrossWatch](https://github.com/cenodude/CrossWatch), which keeps watch history,
+ratings and progress in step between media servers and trackers, with a profile per person.
+See the [CrossWatch wiki](https://wiki.crosswatch.app) for how CrossWatch itself is set up.
 
-Optionally, [library sync](library-sync.md) also keeps Kodi's library and each viewer's services in
-step, both ways: watched state, ratings and resume points.
+The add-on does two things:
+
+- **Who watched what.** It reports what plays in Kodi, and who in the household is watching,
+  so each person's history reaches their own Trakt, Simkl, Plex, Emby or Jellyfin account. A
+  household sharing one Kodi profile does not end up sharing one watch history. Optionally,
+  it asks for a rating after a watch.
+- **Library sync** (optional). It keeps Kodi's library and each person's services in step,
+  both ways: what someone watched, rated or stopped part-way on their services shows in Kodi
+  for the items they own, and what you mark or rate in Kodi reaches their services. Needs
+  CrossWatch 0.15.0 or newer. See [Library sync](library-sync.md).
 
 ## How it decides who watched
 
@@ -20,6 +26,14 @@ Kodi cannot tell who pressed play, so the add-on works it out, first match wins:
 
 With only one viewer, everything is credited to that viewer and nothing is asked. See
 [Who watched](who-watched.md).
+
+## How library sync works
+
+CrossWatch never connects to Kodi, since Kodi boxes are not on all day; the add-on does the
+talking whenever Kodi runs. One Kodi device per library is the sync device: it sends
+CrossWatch each viewer's state of the items they own, and writes into Kodi what changed on
+their services. Nothing is removed from Kodi or from a service unless you turn on "Send
+removals made in Kodi". See [Library sync](library-sync.md).
 
 !!! note "Tested on"
 
@@ -80,6 +94,14 @@ Kodi's web server and JSON-RPC interface are not needed; only the optional
 
     [:octicons-arrow-right-24: Who watched](who-watched.md)
 
+-   :lucide-refresh-cw:{ .lg .middle } __Library sync__
+
+    ---
+
+    Keep Kodi's library and each viewer's services in step.
+
+    [:octicons-arrow-right-24: Library sync](library-sync.md)
+
 -   :lucide-user-round-cog:{ .lg .middle } __Viewers__
 
     ---
@@ -103,14 +125,6 @@ Kodi's web server and JSON-RPC interface are not needed; only the optional
     Ask how it was after a watch, and send the score.
 
     [:octicons-arrow-right-24: Rating](rating.md)
-
--   :lucide-refresh-cw:{ .lg .middle } __Library sync__
-
-    ---
-
-    Keep Kodi's library and each viewer's services in step.
-
-    [:octicons-arrow-right-24: Library sync](library-sync.md)
 
 -   :lucide-settings:{ .lg .middle } __Settings__
 

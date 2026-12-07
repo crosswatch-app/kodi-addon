@@ -1,6 +1,6 @@
 [project]
 site_name = "CrossWatch for Kodi"
-site_description = "A Kodi add-on that reports what you watch, and who watched it, to your own CrossWatch."
+site_description = "A Kodi add-on for your own CrossWatch: who in the household watched what, and library sync with each person's services."
 site_url = "https://crosswatch-app.github.io/kodi-addon/"
 repo_url = "https://github.com/crosswatch-app/kodi-addon"
 repo_name = "crosswatch-app/kodi-addon"
