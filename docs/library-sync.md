@@ -61,8 +61,10 @@ What that gives:
 
 ## Set it up
 
-In the add-on settings, Library sync category, choose **Set up library sync**. Kodi shows a busy
-spinner while the add-on reads the library and the playlists, then:
+In the add-on settings, Library sync category, choose **Set up library sync**. A progress
+window shows the add-on reading the library's shows, films and episodes, then the playlists; on
+a large library or one shared over MySQL this can take a while. **Cancel** stops the read and
+starts nothing. Then:
 
 ![The setup screen](screenshots/sync/sync-setup.png)
 

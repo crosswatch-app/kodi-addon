@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from resources.lib.kodi import KodiRpcError, KodiRuntime
@@ -344,3 +346,27 @@ def test_a_failed_library_write_is_reported_not_raised(runtime, monkeypatch):
 
     monkeypatch.setattr(runtime, "jsonrpc", fail)
     assert runtime.set_user_rating("movie", 12, 8) is False
+
+
+def test_progress_drives_kodis_progress_dialog(runtime, monkeypatch):
+    calls: list[tuple[Any, ...]] = []
+
+    class DialogProgress:
+        def create(self, heading: str, message: str) -> None:
+            calls.append(("create", heading, message))
+
+        def update(self, percent: int, message: str) -> None:
+            calls.append(("update", percent, message))
+
+        def iscanceled(self) -> bool:
+            return True
+
+        def close(self) -> None:
+            calls.append(("close",))
+
+    monkeypatch.setattr(runtime._xbmcgui, "DialogProgress", DialogProgress, raising=False)
+    progress = runtime.progress("Library sync", "Reading the library")
+    progress.update(140, "Reading films")
+    assert progress.canceled()
+    progress.close()
+    assert calls == [("create", "Library sync", "Reading the library"), ("update", 100, "Reading films"), ("close",)]

@@ -139,6 +139,10 @@ class IndexBuilder:
             return True
         return False
 
+    def done(self) -> tuple[int, int]:
+        """(playlists expanded, playlists in all)."""
+        return len(self._order) - len(self._pending), len(self._order)
+
     def result(self) -> PlaylistIndex | None:
         """The finished index, or None while building or after a failure."""
         return self._result

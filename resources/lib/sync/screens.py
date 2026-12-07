@@ -41,7 +41,7 @@ from typing import Any
 from resources.lib import log as logmod
 from resources.lib import paths
 from resources.lib.config import Settings, read_settings
-from resources.lib.kodi import KodiApi, KodiRuntime
+from resources.lib.kodi import KodiApi, KodiRuntime, Progress
 from resources.lib.log import get_logger
 from resources.lib.models import Viewer
 from resources.lib.playlist_index import IndexBuilder, PlaylistIndex
@@ -92,6 +92,7 @@ NO_LIBRARY = 30187
 STARTED = 30188
 NO_VIEWERS = 30189
 NOT_SAVED = 30190
+READING, READING_SHOWS, READING_FILMS, READING_EPISODES, READING_PLAYLISTS = 30257, 30258, 30259, 30260, 30261
 
 
 def _amounts(localised: Callable[[int], str], shows: int, films: int) -> str:
@@ -236,16 +237,15 @@ def run(kodi: KodiApi, now_utc: Callable[[], str], clock: Callable[[], float]) -
         # Nothing would be owned, and the first Start's seed list would be empty for good.
         kodi.ok(kodi.localised(HEADING), kodi.localised(NO_VIEWERS))
         return
-    kodi.busy(True)
+    progress = kodi.progress(kodi.localised(HEADING), kodi.localised(READING))
     try:
-        server_addon = server_addon_installed(kodi)
-        library = _read_library(kodi, server_addon)
-        builder = IndexBuilder(kodi, viewers, clock)
-        while not builder.step():
-            pass
-        index = builder.result()
+        read = _read(kodi, viewers, clock, progress)
     finally:
-        kodi.busy(False)
+        progress.close()
+    if read is None:
+        _log.info("sync.setup.canceled")
+        return
+    server_addon, library, index = read
     if library is None:
         kodi.ok(kodi.localised(HEADING), kodi.localised(NO_LIBRARY))
         return
@@ -287,12 +287,68 @@ def run(kodi: KodiApi, now_utc: Callable[[], str], clock: Callable[[], float]) -
     kodi.notify(kodi.localised(HEADING), kodi.localised(STARTED))
 
 
-def _read_library(kodi: KodiApi, server_art: bool) -> Library | None:
+# Where each step of the read sits on the progress bar, from to.
+_BANDS = {"tvshows": (0, 10), "movies": (10, 40), "episodes": (40, 85), "playlists": (85, 100)}
+_STEP_TEXT = {
+    "tvshows": READING_SHOWS,
+    "movies": READING_FILMS,
+    "episodes": READING_EPISODES,
+    "playlists": READING_PLAYLISTS,
+}
+
+
+def _show(kodi: KodiApi, progress: Progress, step: str, done: int, total: int) -> None:
+    low, high = _BANDS[step]
+    percent = low + (high - low) * done // total if total else high
+    progress.update(percent, kodi.localised(_STEP_TEXT[step]).format(done=done, total=total))
+
+
+def _read(
+    kodi: KodiApi, viewers: list[Viewer], clock: Callable[[], float], progress: Progress
+) -> tuple[bool, Library | None, PlaylistIndex | None] | None:
+    """What the counts need: (server add-on installed, library, playlist index), or None
+    when the household pressed Cancel."""
+    server_addon = server_addon_installed(kodi)
+    began = clock()
+    library = _read_library(kodi, server_addon, progress)
+    if progress.canceled():
+        return None
+    read_ms = int((clock() - began) * 1000)
+    began = clock()
+    builder = IndexBuilder(kodi, viewers, clock)
+    while not builder.step():
+        if progress.canceled():
+            return None
+        _show(kodi, progress, "playlists", *builder.done())
+    _show(kodi, progress, "playlists", *builder.done())
+    playlists, _ = builder.done()
+    _log.info(
+        "sync.setup.read",
+        library_ms=read_ms,
+        films=len(library.movies) if library else 0,
+        episodes=len(library.episodes) if library else 0,
+        playlists_ms=int((clock() - began) * 1000),
+        playlists=playlists,
+        outcome="success" if library is not None else "unreadable",
+    )
+    return server_addon, library, builder.result()
+
+
+def _read_library(kodi: KodiApi, server_art: bool, progress: Progress) -> Library | None:
     """The whole library, or None when Kodi couldn't give it in one consistent read (a scan
-    changed it underneath, or JSON-RPC failed): counts from part of it would mislead."""
+    changed it underneath, or JSON-RPC failed) or Cancel stopped it: counts from part of it
+    would mislead. Episodes come without their details, which the counts don't use."""
     try:
-        library = read_library(kodi, library_id(kodi), may_continue=lambda: True, previous_shows={}, to_utc=kodi_to_utc,
-                               server_art=server_art)  # fmt: skip
+        library = read_library(
+            kodi,
+            library_id(kodi),
+            may_continue=lambda: not progress.canceled(),
+            previous_shows={},
+            to_utc=kodi_to_utc,
+            server_art=server_art,
+            episode_details=False,
+            on_page=lambda what, done, total: _show(kodi, progress, what, done, total),
+        )
     except Exception as exc:
         _log.warning("sync.setup.library_unreadable", error_type=type(exc).__name__)
         return None

@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 
+from resources.lib import log as logmod
 from resources.lib import paths
 from resources.lib.config import read_settings
 from resources.lib.connection import Connection, write_connection
@@ -155,7 +156,8 @@ def test_setup_ensures_ids_before_counting(tmp_path):
     assert viewer.sync_id
     [request] = kodi.sync_setup_requests
     assert request.counts[0].startswith("Anna")
-    assert kodi.busy_calls == [True, False]
+    [progress] = kodi.progress_dialogs
+    assert progress.closed
 
 
 def test_start_keeps_sync_ids(tmp_path):
@@ -262,7 +264,7 @@ def test_a_library_read_error_says_so(tmp_path):
 
     kodi.rpc_handlers["VideoLibrary.GetMovies"] = broken
     _run(kodi, SetupResult(start=True))
-    assert kodi.sync_setup_requests == [] and kodi.ok_calls and kodi.busy_calls == [True, False]
+    assert kodi.sync_setup_requests == [] and kodi.ok_calls and kodi.progress_dialogs[0].closed
 
 
 def test_an_incomplete_library_read_says_so(tmp_path, monkeypatch):
@@ -519,3 +521,67 @@ def test_start_sets_a_damaged_record_aside_and_makes_a_new_one(tmp_path):
     store.open()
     assert store.seed_viewers() == frozenset({"kv-a"})
     store.close()
+
+
+def _library_kodi(tmp_path, episodes: int) -> FakeKodi:
+    lib = FakeLibrary()
+    lib.add_movie(1, title="Film", year=2001, uniqueid={"tmdb": "1"}, file="/m/1.mkv")
+    lib.add_show(7, title="Show", uniqueid={"tvdb": "70"})
+    for n in range(1, episodes + 1):
+        lib.add_episode(100 + n, 7, 1, n, uniqueid={"tvdb": str(700 + n)}, file=f"/s/{n}.mkv")
+    kodi = FakeKodi(rpc_handlers=lib.handlers(), root=str(tmp_path))
+    write_connection(paths.connection_path(kodi), Connection(url=URL, token="tok"))
+    JsonViewerStore(paths.viewers_path(kodi)).save([Viewer(name="Anna", sync_id="kv-a")])
+    return kodi
+
+
+def test_setup_counts_episodes_without_asking_kodi_for_their_ids(tmp_path):
+    kodi = _library_kodi(tmp_path, episodes=3)
+    _run(kodi, None)
+    episode_reads = [
+        params for method, params in kodi.calls if method == "VideoLibrary.GetEpisodes" and "limits" in params
+    ]
+    assert episode_reads and all("uniqueid" not in params["properties"] for params in episode_reads)
+    # The show still counts: ownership of an episode goes by its show.
+    [request] = kodi.sync_setup_requests
+    assert request.counts[0] == "Anna: #30177 · #30178"
+
+
+def test_setup_shows_each_step_of_the_read(tmp_path):
+    kodi = _library_kodi(tmp_path, episodes=3)
+    _run(kodi, None)
+    [progress] = kodi.progress_dialogs
+    assert progress.heading == f"#{screens.HEADING}"
+    messages = [message for _, message in progress.updates]
+    assert messages[0] == f"#{screens.READING}"
+    for step in (screens.READING_SHOWS, screens.READING_FILMS, screens.READING_EPISODES, screens.READING_PLAYLISTS):
+        assert f"#{step}" in messages
+    percents = [percent for percent, _ in progress.updates]
+    assert percents == sorted(percents) and percents[-1] == 100
+    assert progress.closed
+
+
+def test_cancel_during_the_read_shows_no_window_and_starts_nothing(tmp_path):
+    kodi = _library_kodi(tmp_path, episodes=3)
+    kodi.cancel_progress_at = 1
+    _run(kodi, SetupResult(start=True))
+    assert kodi.sync_setup_requests == [] and kodi.ok_calls == []
+    assert kodi.progress_dialogs[0].closed
+    assert not os.path.exists(paths.sync_started_path(kodi))
+
+
+@pytest.fixture
+def log_lines():
+    logmod.reset()
+    captured: list[str] = []
+    logmod.configure(log_dir=None, debug=False, sink=lambda msg, level: captured.append(msg))
+    yield captured
+    logmod.reset()
+
+
+def test_the_read_logs_how_long_each_part_took(tmp_path, log_lines):
+    kodi = _library_kodi(tmp_path, episodes=2)
+    _run(kodi, None)
+    [line] = [line for line in log_lines if "sync.setup.read" in line]
+    for field in ("library_ms=", "films=1", "episodes=2", "playlists_ms=", "playlists=0", "outcome=success"):
+        assert field in line
