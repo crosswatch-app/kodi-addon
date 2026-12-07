@@ -103,6 +103,26 @@ def test_an_old_copy_of_the_settings_saved_over_the_status_line_is_put_back(tmp_
     assert kodi.settings[KEY_STATUS] == f"#{STATUS_PAIRED}"
 
 
+def test_the_status_line_is_put_back_when_only_the_file_holds_the_old_copy(tmp_path):
+    # Kodi reloads one of the add-on's settings objects after the info screen's save, and
+    # not always the service's: its own copy still reads the line it wrote.
+    kodi = _connected(tmp_path)
+    _, _, delivery = _apply(tmp_path, kodi)
+    delivery._note_instance((URL, "tok"), "Living room")
+    delivery.publish_status()
+    kodi.saved_settings = {**kodi.settings, KEY_STATUS: "Not paired"}
+    _apply(tmp_path, kodi, delivery)
+    assert kodi.saved_settings[KEY_STATUS] == f"#{STATUS_PAIRED}"
+
+
+def test_a_setting_saved_from_another_settings_object_reaches_the_service(tmp_path):
+    kodi = _connected(tmp_path)
+    _, _, delivery = _apply(tmp_path, kodi)
+    kodi.saved_settings = {**kodi.settings, "debug_logging": "true"}
+    controller, _, _ = _apply(tmp_path, kodi, delivery)
+    assert controller.settings[-1].debug_logging is True
+
+
 def test_old_settings_saved_over_a_moved_connection_change_nothing(tmp_path):
     kodi = _connected(tmp_path)
     _, _, delivery = _apply(tmp_path, kodi)

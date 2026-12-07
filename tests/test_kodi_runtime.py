@@ -370,3 +370,18 @@ def test_progress_drives_kodis_progress_dialog(runtime, monkeypatch):
     assert progress.canceled()
     progress.close()
     assert calls == [("create", "Library sync", "Reading the library"), ("update", 100, "Reading films"), ("close",)]
+
+
+def test_reload_settings_reads_through_a_new_addon_object(runtime, monkeypatch):
+    made: list[object] = []
+
+    class Addon:
+        def __init__(self) -> None:
+            made.append(self)
+
+        def getSetting(self, key: str) -> str:
+            return "from disk"
+
+    monkeypatch.setattr(runtime._xbmcaddon, "Addon", Addon)
+    runtime.reload_settings()
+    assert len(made) == 1 and runtime.setting("connection_status") == "from disk"

@@ -73,6 +73,9 @@ class FakeKodi:
         self.playing = playing
         self.sync_setup_requests: list[Any] = []
         self.sync_setup_answer: Any = None
+        # What reload_settings reads, standing in for settings.xml; None keeps the settings.
+        self.saved_settings: dict[str, str] | None = None
+        self.settings_reloads = 0
         self.progress_dialogs: list[FakeProgress] = []
         # The Cancel press: the progress dialog reports canceled from this update on.
         self.cancel_progress_at: int | None = None
@@ -104,6 +107,11 @@ class FakeKodi:
     def setting(self, key: str) -> str:
         return self.settings.get(key, "")
 
+    def reload_settings(self) -> None:
+        self.settings_reloads += 1
+        if self.saved_settings is not None:
+            self.settings = dict(self.saved_settings)
+
     def setting_bool(self, key: str) -> bool:
         return self.settings.get(key, "").lower() == "true"
 
@@ -114,6 +122,9 @@ class FakeKodi:
     def set_setting(self, key: str, value: str) -> None:
         self.writes.append((key, value))
         self.settings[key] = value
+        if self.saved_settings is not None:
+            # Kodi saves this object's whole copy (Addon.cpp setSetting, SaveSettings).
+            self.saved_settings = dict(self.settings)
 
     def addon_version(self) -> str:
         return "0.1.0"

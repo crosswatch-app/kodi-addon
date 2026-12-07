@@ -76,6 +76,7 @@ def apply_settings(
     hooks: SyncHooks | None = None,
 ) -> None:
     """Everything a settings change or a new connection.json means to a running service."""
+    kodi.reload_settings()
     fresh = read_settings(kodi)
     logmod.set_secret(fresh.webhook_token)
     logmod.set_debug(fresh.debug_logging)
