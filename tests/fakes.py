@@ -9,6 +9,23 @@ from typing import Any
 from resources.lib.kodi import WINDOW_INVALID
 
 
+class FakeProgress:
+    def __init__(self, heading: str, message: str, cancel_at: int | None) -> None:
+        self.heading = heading
+        self.updates: list[tuple[int, str]] = [(0, message)]
+        self.closed = False
+        self._cancel_at = cancel_at
+
+    def update(self, percent: int, message: str) -> None:
+        self.updates.append((percent, message))
+
+    def canceled(self) -> bool:
+        return self._cancel_at is not None and len(self.updates) > self._cancel_at
+
+    def close(self) -> None:
+        self.closed = True
+
+
 class FakeKodi:
     def __init__(
         self,
@@ -56,7 +73,9 @@ class FakeKodi:
         self.playing = playing
         self.sync_setup_requests: list[Any] = []
         self.sync_setup_answer: Any = None
-        self.busy_calls: list[bool] = []
+        self.progress_dialogs: list[FakeProgress] = []
+        # The Cancel press: the progress dialog reports canceled from this update on.
+        self.cancel_progress_at: int | None = None
         self.sync_status_requests: list[Any] = []
         self.sync_status_answers: list[Any] = []
         self.choices: list[tuple[str, str, str]] = []
@@ -116,8 +135,10 @@ class FakeKodi:
         self.sync_setup_requests.append(request)
         return self.sync_setup_answer
 
-    def busy(self, on: bool) -> None:
-        self.busy_calls.append(on)
+    def progress(self, heading: str, message: str) -> FakeProgress:
+        dialog = FakeProgress(heading, message, self.cancel_progress_at)
+        self.progress_dialogs.append(dialog)
+        return dialog
 
     def sync_status_window(self, request: Any) -> Any:
         self.sync_status_requests.append(request)

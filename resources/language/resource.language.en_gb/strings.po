@@ -882,3 +882,23 @@ msgstr ""
 msgctxt "#30256"
 msgid "Couldn't stop library sync: the add-on's data couldn't be saved. Try again; if it keeps failing, check the free space on this device."
 msgstr ""
+
+msgctxt "#30257"
+msgid "Reading the library"
+msgstr ""
+
+msgctxt "#30258"
+msgid "Reading shows: {done} of {total}"
+msgstr ""
+
+msgctxt "#30259"
+msgid "Reading films: {done} of {total}"
+msgstr ""
+
+msgctxt "#30260"
+msgid "Reading episodes: {done} of {total}"
+msgstr ""
+
+msgctxt "#30261"
+msgid "Reading playlists: {done} of {total}"
+msgstr ""

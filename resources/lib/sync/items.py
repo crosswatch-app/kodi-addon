@@ -46,6 +46,8 @@ EPISODE_PROPERTIES = [
     "uniqueid", "title", "file", "playcount", "lastplayed", "userrating", "resume", "dateadded",
     "tvshowid", "showtitle", "season", "episode",
 ]  # fmt: skip
+# What tells an episode's show and whether a media server add-on holds it; see read_library.
+EPISODE_SHOW_PROPERTIES = ["tvshowid", "file"]
 SHOW_PROPERTIES = ["uniqueid", "title", "year"]
 _DATE_FIELDS = ("lastplayed", "dateadded")
 
@@ -247,9 +249,15 @@ class Stopped(Exception):
 
 
 def pages(
-    kodi: JsonRpc, what: str, properties: list[str], page: int, may_continue: Callable[[], bool]
+    kodi: JsonRpc,
+    what: str,
+    properties: list[str],
+    page: int,
+    may_continue: Callable[[], bool],
+    on_page: Callable[[str, int, int], None] | None = None,
 ) -> tuple[list[dict[str, Any]], bool]:
     """All rows of one list, page by page, and whether the total held still while paging.
+    `on_page` hears (what, rows so far, total) after each page.
 
     A short or empty page is not the end. Kodi applies LIMIT before it drops rows in locked
     sources but counts the total without that filter (VideoDatabase.cpp GetMoviesByWhere),
@@ -270,6 +278,8 @@ def pages(
             first_total = total
         rows.extend(batch)
         start += page
+        if on_page is not None:
+            on_page(what, len(rows), total)
         if start >= total:
             return rows, total == first_total
 
@@ -296,11 +306,19 @@ def read_library(
     to_utc: Callable[[str], str],
     page: int = 500,
     server_art: bool = True,
+    episode_details: bool = True,
+    on_page: Callable[[str, int, int], None] | None = None,
 ) -> Library | None:
     """Read the whole video library, or None when `may_continue` turns False mid-read.
 
     `server_art` asks for each row's artwork, to find a media server add-on's direct-path
     rows (is_server_backed); without such an add-on installed it is a large read for nothing.
+
+    `episode_details=False` reads only each episode's show and file, for a caller that only
+    counts shows: Kodi answers "uniqueid" with one more database query per row
+    (VideoLibrary.cpp VideoDbDetailsUniqueID, VideoDatabase.cpp GetUniqueIDs), which makes
+    it most of a read's time, and on a shared MySQL library one network round trip each.
+    Such episode rows carry no ids or play state, so they must never be uploaded.
 
     `complete` is False when the library changed under the read. Kodi pages with LIMIT and
     no ORDER BY (VideoDatabase.cpp GetMoviesByWhere), so on a library another box writes to,
@@ -309,15 +327,17 @@ def read_library(
     are filtered out, or a household with a media server add-on would never read complete.
     """
     try:
-        show_rows, shows_ok = pages(kodi, "tvshows", SHOW_PROPERTIES, page, may_continue)
+        show_rows, shows_ok = pages(kodi, "tvshows", SHOW_PROPERTIES, page, may_continue, on_page)
         tvshows = {int(s["tvshowid"]): dict(s) for s in show_rows if "tvshowid" in s}
         keep_show_ids(tvshows, previous_shows)
         complete = shows_ok
         lists: dict[str, list[LibraryRow]] = {}
         server_backed: set[tuple[ItemKind, int]] = set()
-        reads: tuple[tuple[ItemKind, list[str]], ...] = (("movies", MOVIE_PROPERTIES), ("episodes", EPISODE_PROPERTIES))
+        episode_properties = EPISODE_PROPERTIES if episode_details else EPISODE_SHOW_PROPERTIES
+        reads: tuple[tuple[ItemKind, list[str]], ...] = (("movies", MOVIE_PROPERTIES), ("episodes", episode_properties))
         for kind, properties in reads:
-            raws, held = pages(kodi, kind, [*properties, "art"] if server_art else properties, page, may_continue)
+            wanted = [*properties, "art"] if server_art else properties
+            raws, held = pages(kodi, kind, wanted, page, may_continue, on_page)
             if not may_continue():
                 raise Stopped
             id_field = _METHODS[kind][2]

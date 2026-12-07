@@ -34,6 +34,12 @@ WINDOW_INVALID = 9999
 MAX_SETTINGS_FILE_BYTES = 256 * 1024
 
 
+class Progress(Protocol):
+    def update(self, percent: int, message: str) -> None: ...
+    def canceled(self) -> bool: ...
+    def close(self) -> None: ...
+
+
 class KodiApi(Protocol):
     def jsonrpc(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]: ...
     def setting(self, key: str) -> str: ...
@@ -56,7 +62,7 @@ class KodiApi(Protocol):
     def remembered_window(self, request: ListRequest, state: ListState) -> ListResult: ...
     def viewers_window(self, request: ViewersRequest, key: str) -> ViewersResult: ...
     def sync_setup_window(self, request: SetupRequest) -> SetupResult | None: ...
-    def busy(self, on: bool) -> None: ...
+    def progress(self, heading: str, message: str) -> Progress: ...
     def sync_status_window(self, request: StatusRequest) -> str | None: ...
     def choice_window(self, heading: str, message: str, yes: str, no: str) -> bool | None: ...
     def text_input(self, heading: str, default: str = "") -> str: ...
@@ -65,6 +71,20 @@ class KodiApi(Protocol):
     def ok(self, heading: str, message: str) -> None: ...
     def localised(self, string_id: int) -> str: ...
     def log(self, message: str, level: int) -> None: ...
+
+
+class _DialogProgress:
+    def __init__(self, dialog: Any) -> None:
+        self._dialog = dialog
+
+    def update(self, percent: int, message: str) -> None:
+        self._dialog.update(max(0, min(100, percent)), message)
+
+    def canceled(self) -> bool:
+        return bool(self._dialog.iscanceled())
+
+    def close(self) -> None:
+        self._dialog.close()
 
 
 class KodiRpcError(RuntimeError):
@@ -292,9 +312,11 @@ class KodiRuntime:
         dialog = self._modal("confirm", make)
         return None if dialog is None else dialog.result
 
-    def busy(self, on: bool) -> None:
-        """Kodi's own busy spinner, for a settings script reading the library."""
-        self._xbmc.executebuiltin("ActivateWindow(busydialognocancel)" if on else "Dialog.Close(busydialognocancel)")
+    def progress(self, heading: str, message: str) -> Progress:
+        """Kodi's progress dialog with a Cancel button, open until close()."""
+        dialog = self._xbmcgui.DialogProgress()
+        dialog.create(heading, message)
+        return _DialogProgress(dialog)
 
     def confirm_window(self, heading: str, message: str) -> bool:
         """True only for Yes; No, Back and a failed window all leave things as they are."""
