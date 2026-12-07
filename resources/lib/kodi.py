@@ -43,6 +43,7 @@ class Progress(Protocol):
 class KodiApi(Protocol):
     def jsonrpc(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]: ...
     def setting(self, key: str) -> str: ...
+    def reload_settings(self) -> None: ...
     def setting_bool(self, key: str) -> bool: ...
     def setting_int(self, key: str) -> int: ...
     def set_setting(self, key: str, value: str) -> None: ...
@@ -110,6 +111,7 @@ class KodiRuntime:
         self._xbmc = xbmc
         self._xbmcgui = xbmcgui
         self._xbmcvfs = xbmcvfs
+        self._xbmcaddon = xbmcaddon
         self._addon = xbmcaddon.Addon()
         self._player = player if player is not None else xbmc.Player()
         # Kodi's add-on rules allow only the debug level for routine output, so INFO lines
@@ -126,6 +128,16 @@ class KodiRuntime:
 
     def setting(self, key: str) -> str:
         return str(self._addon.getSetting(key) or "")
+
+    def reload_settings(self) -> None:
+        """Read the settings from disk again, through a new Addon object.
+
+        After a save Kodi reloads one live Addon object for the add-on, the first one
+        registered (CAddonMgr::ReloadSettings), and that need not be this one: OK on the
+        add-on info screen then left the service reading its old copy. A new object loads
+        the file when first read.
+        """
+        self._addon = self._xbmcaddon.Addon()
 
     def setting_bool(self, key: str) -> bool:
         return bool(self._addon.getSettingBool(key))
