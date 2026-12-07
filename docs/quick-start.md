@@ -37,3 +37,7 @@ minutes, once per Kodi device.
 Now play something. Anything the playlists and profiles do not settle is asked when playback
 stops (see [Who watched](who-watched.md)). To get a rating question as well, see
 [Rating](rating.md).
+
+To also bring what each person watched, rated or stopped part-way on their services into
+Kodi's library, and send what you mark or rate in Kodi back to them, set up
+[library sync](library-sync.md) next. It needs CrossWatch 0.15.0 or newer.

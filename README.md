@@ -1,15 +1,20 @@
 # CrossWatch for Kodi
 
-A Kodi service add-on that reports what you watch to your own
-[CrossWatch](https://github.com/cenodude/CrossWatch), including **who** in the household
-watched it. CrossWatch then syncs each person's watch history to their own Trakt, Simkl,
-Plex, Emby or Jellyfin account, so a household sharing one Kodi profile does not end up
-sharing one watch history. See the [CrossWatch wiki](https://wiki.crosswatch.app) for how
-CrossWatch itself is set up.
+Everyone in the household keeps their own watch history, in Kodi and on their own services.
+This Kodi add-on connects Kodi to your own [CrossWatch](https://github.com/cenodude/CrossWatch), which keeps watch history,
+ratings and progress in step between media servers and trackers, with a profile per person.
+See the [CrossWatch wiki](https://wiki.crosswatch.app) for how CrossWatch itself is set up.
 
-Optionally, [library sync](https://crosswatch-app.github.io/kodi-addon/library-sync/) also keeps
-Kodi's library and each viewer's services in step, both ways: watched state, ratings and resume
-points.
+The add-on does two things:
+
+- **Who watched what.** It reports what plays in Kodi, and who in the household is watching,
+  so each person's history reaches their own Trakt, Simkl, Plex, Emby or Jellyfin account. A
+  household sharing one Kodi profile does not end up sharing one watch history. Optionally,
+  it asks for a rating after a watch.
+- **Library sync** (optional). It keeps Kodi's library and each person's services in step,
+  both ways: what someone watched, rated or stopped part-way on their services shows in Kodi
+  for the items they own, and what you mark or rate in Kodi reaches their services. Needs
+  CrossWatch 0.15.0 or newer. See [Library sync](https://crosswatch-app.github.io/kodi-addon/library-sync/).
 
 Tested on Kodi 21.3 (Omega) and the Kodi 22 (Piers) release candidate, with the Estuary,
 Arctic Zephyr Mod and Arctic Zephyr Martian skins. Kodi on Android and other skins have not been tested yet. Library sync

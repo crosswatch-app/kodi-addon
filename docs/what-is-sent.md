@@ -11,6 +11,8 @@ services you set up there.
   have a route.
 - **Ratings**, if you switched [rating](rating.md) on: the score per viewer, with the same item
   details as a stop, minus the file path and playback position.
+- **Library sync**, if you set it up: each viewer's state of the items they own, and which of
+  CrossWatch's changes were written into Kodi. See [With library sync](#with-library-sync).
 
 Each playback event carries:
 

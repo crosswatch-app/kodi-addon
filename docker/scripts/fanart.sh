@@ -36,7 +36,8 @@ magick "$WORK/bg.png" \( "$ROOT/icon.png" -resize 700x700 \) -gravity center -ge
     -font "$BOLD" -pointsize 132 -fill "#F1F3F5" -annotate +150+330 "CrossWatch" \
     -font "$REGULAR" -pointsize 76 -fill "#9299A6" -annotate +156+500 "for Kodi" \
     -font "$REGULAR" -pointsize 40 -fill "#9299A6" -annotate +158+640 "Everyone in the household keeps" \
-    -annotate +158+694 "their own watch history." \
+    -annotate +158+694 "their own watch history, in Kodi" \
+    -annotate +158+748 "and on their own services." \
     -strip -sampling-factor 4:2:0 -quality 88 "$OUT"
 
 mkdir -p "$(dirname "$BANNER")"
@@ -45,6 +46,7 @@ magick "$WORK/banner-bg.png" \( "$ROOT/icon.png" -resize 460x460 \) -gravity cen
     -font "$BOLD" -pointsize 92 -fill "#F1F3F5" -annotate +96+170 "CrossWatch" \
     -font "$REGULAR" -pointsize 54 -fill "#9299A6" -annotate +100+290 "for Kodi" \
     -font "$REGULAR" -pointsize 30 -fill "#9299A6" -annotate +102+392 "Everyone in the household keeps" \
-    -annotate +102+432 "their own watch history." \
+    -annotate +102+432 "their own watch history, in Kodi" \
+    -annotate +102+472 "and on their own services." \
     -strip -define png:exclude-chunks=date,time "PNG24:$BANNER"
 chmod 0644 "$OUT" "$BANNER"
