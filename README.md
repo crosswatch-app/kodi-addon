@@ -11,8 +11,8 @@ Optionally, [library sync](https://crosswatch-app.github.io/kodi-addon/library-s
 Kodi's library and each viewer's services in step, both ways: watched state, ratings and resume
 points.
 
-Tested on Kodi 21.3 (Omega) and the Kodi 22 (Piers) release candidate, with the Estuary and
-Arctic Zephyr Mod skins. Kodi on Android and other skins have not been tested yet. Library sync
+Tested on Kodi 21.3 (Omega) and the Kodi 22 (Piers) release candidate, with the Estuary,
+Arctic Zephyr Mod and Arctic Zephyr Martian skins. Kodi on Android and other skins have not been tested yet. Library sync
 has been tested on Kodi 21.3 so far.
 
 ![The Viewers window](docs/screenshots/viewers/viewers-split.png)

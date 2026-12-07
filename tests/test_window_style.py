@@ -202,3 +202,17 @@ def test_no_control_uses_an_id_kodi_keeps_for_itself(window):
     passes them to the script (xbmc/interfaces/legacy/WindowXML.cpp, GUI_MSG_CLICKED)."""
     for control in _root(window).iter("control"):
         assert control.get("id") not in {"2", "3", "4"}, control.get("id")
+
+
+def test_a_radio_button_pins_its_tick_box_and_text(window):
+    # A skin's <default type="radiobutton"> fills in whatever a window leaves out, in add-on
+    # windows too: Arctic Zephyr Martian's centres the text and puts the box 1250 px in,
+    # past the end of ours.
+    for control in _root(window).iter("control"):
+        if control.get("type") != "radiobutton":
+            continue
+        width, box = _int(control, "width"), _int(control, "radiowidth")
+        x, y = _int(control, "radioposx"), _int(control, "radioposy")
+        assert width is not None and box is not None and x is not None and y is not None, control.get("id")
+        assert 0 < x <= width - box, (control.get("id"), x)
+        assert control.findtext("align") and control.findtext("aligny"), control.get("id")
