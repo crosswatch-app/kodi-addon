@@ -25,6 +25,7 @@ KEY_DEBUG = "debug_logging"
 KEY_RATING_ASK = "rating_ask"
 KEY_RATING_WHEN = "rating_when"
 KEY_RATING_SHARED = "rating_shared"
+KEY_RATING_START = "rating_start"
 KEY_RATING_WRITE_LIBRARY = "rating_write_library"
 # The old library sync switch, read once to fill in a 1.1.5 started file (sync/files.py
 # fill_stopped); never shown.
@@ -53,6 +54,8 @@ class Settings:
     rating_kinds: frozenset[str] = frozenset()
     rating_at_end: bool = False
     rating_shared: bool = False
+    # The score the rating window starts on; 0 starts on Skip.
+    rating_start: int = 0
     rating_write_library: bool = False
     sync_settings: SyncSettings = SyncSettings()
 
@@ -94,6 +97,7 @@ def read_settings(kodi: KodiApi) -> Settings:
         rating_kinds=_RATING_KINDS.get(_int(kodi, KEY_RATING_ASK, 0), frozenset()),
         rating_at_end=_int(kodi, KEY_RATING_WHEN, 0) == 1,
         rating_shared=_bool(kodi, KEY_RATING_SHARED, False),
+        rating_start=min(max(_int(kodi, KEY_RATING_START, 0), 0), 10),
         rating_write_library=_bool(kodi, KEY_RATING_WRITE_LIBRARY, False),
         sync_settings=SyncSettings(
             send_removals=_bool(kodi, KEY_SYNC_SEND_REMOVALS, False),

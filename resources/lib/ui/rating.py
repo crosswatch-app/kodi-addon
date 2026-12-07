@@ -27,6 +27,8 @@ class RateRequest:
     counter: str = ""
     autoclose_seconds: int = 0
     close_on_playback: bool = False
+    # The score focused when the window opens; 0 focuses Skip.
+    start_score: int = 0
 
 
 def question_text(localised: Localised, viewer: str | None) -> str:

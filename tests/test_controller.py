@@ -1131,6 +1131,15 @@ def test_a_finished_watch_is_rated_after_its_stop(tmp_path):
     assert [(r.viewers, r.rating) for r in _rates(collector)] == [(("anna",), 8), (("bob",), 6)]
 
 
+def test_the_rating_window_starts_on_the_chosen_score(tmp_path):
+    kodi = _rated_kodi()
+    kodi.rate_answers = [8, 6]
+    settings = replace(_rating_settings(), rating_start=8)
+    controller = _controller(tmp_path, kodi, LIVING, Collector(), settings=settings)
+    _watch(controller, kodi)
+    assert [request.start_score for request in kodi.rate_requests] == [8, 8]
+
+
 def test_a_rate_carries_the_stop_session_id_and_no_playback_fields(tmp_path):
     collector = Collector()
     kodi = _rated_kodi()

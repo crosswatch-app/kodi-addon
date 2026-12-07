@@ -902,3 +902,7 @@ msgstr ""
 msgctxt "#30261"
 msgid "Reading playlists: {done} of {total}"
 msgstr ""
+
+msgctxt "#30262"
+msgid "Rating window starts on"
+msgstr ""

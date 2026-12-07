@@ -3,6 +3,8 @@ from __future__ import annotations
 import time
 from typing import Any
 
+import pytest
+
 from resources.lib.constants import (
     PROMPT_EVERYONE,
     WHO_WATCHED_DONE,
@@ -83,6 +85,9 @@ class FakeList:
 
     def getSelectedPosition(self) -> int:
         return self.position
+
+    def selectItem(self, index: int) -> None:
+        self.position = index
 
 
 class Action:
@@ -856,7 +861,7 @@ def test_nothing_shown_gives_forget_nothing_to_act_on():
     assert dialog.closed == 0
 
 
-def _rating(counter="", autoclose=0) -> tuple[Any, FakeList]:
+def _rating(counter="", autoclose=0, start_score=0) -> tuple[Any, FakeList]:
     request = RateRequest(
         title="Example",
         subtitle="Season 2, episode 5",
@@ -865,6 +870,7 @@ def _rating(counter="", autoclose=0) -> tuple[Any, FakeList]:
         counter=counter,
         autoclose_seconds=autoclose,
         close_on_playback=False,
+        start_score=start_score,
     )
     dialog: Any = RatingDialog("crosswatch-rate.xml", "/addon", "Default", "1080i")
     dialog.prepare(
@@ -877,6 +883,21 @@ def _rating(counter="", autoclose=0) -> tuple[Any, FakeList]:
 
 def test_rating_focus_starts_on_skip_so_a_stray_ok_sends_nothing():
     dialog, _ = _rating()
+    dialog.onInit()
+    assert dialog.focused == BUTTON_SKIP
+
+
+def test_a_chosen_start_score_is_focused_so_ok_sends_it():
+    dialog, scores = _rating(start_score=8)
+    dialog.onInit()
+    assert dialog.focused == LIST_SCORES and scores.position == 7
+    dialog.onClick(LIST_SCORES)
+    assert dialog.result == 8 and dialog.close_reason == "score"
+
+
+@pytest.mark.parametrize("start_score", [0, 11, -1])
+def test_no_or_an_impossible_start_score_starts_on_skip(start_score):
+    dialog, _ = _rating(start_score=start_score)
     dialog.onInit()
     assert dialog.focused == BUTTON_SKIP
 

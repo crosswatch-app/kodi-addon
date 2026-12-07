@@ -51,7 +51,9 @@ Everyone the watch was credited to, however that was decided (see [Who watched](
 ![The rating window](screenshots/rating/rate-score-focused.png)
 
 Focus starts on Skip, so pressing OK straight away sends nothing. Press Up to reach the scores
-and Left or Right to choose; the word for the score shows next to the question:
+and Left or Right to choose; the word for the score shows next to the question. To start on a
+score instead, so that OK at once gives it, set "Rating window starts on" in the add-on settings
+(see [Settings](settings.md)); then a stray OK sends that score.
 
 1 Awful, 2 Very bad, 3 Bad, 4 Poor, 5 Average, 6 Fair, 7 Good, 8 Great, 9 Superb,
 10 Masterpiece.

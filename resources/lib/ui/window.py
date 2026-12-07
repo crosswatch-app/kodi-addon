@@ -221,6 +221,7 @@ BUTTON_REMOVE_RATING = 22
 
 class RatingDialog(CrossWatchDialog):
     name = "rating"
+    _start_score = 0
 
     def prepare(
         self,
@@ -229,6 +230,7 @@ class RatingDialog(CrossWatchDialog):
         is_playing: Callable[[], bool],
         wait_for_abort: Callable[[float], bool],
     ) -> None:
+        self._start_score = request.start_score
         self.configure(
             localised,
             {
@@ -250,8 +252,13 @@ class RatingDialog(CrossWatchDialog):
             item = xbmcgui.ListItem(str(score))
             item.setProperty("word", self._localised(word))
             scores.addItem(item)
-        # Skip, not a score: a stray OK must send nothing (cenodude, issue #1).
-        self.setFocusId(BUTTON_SKIP)
+        # Skip unless the household picked a score to start on: by default a stray OK must
+        # send nothing (cenodude, issue #1).
+        if 1 <= self._start_score <= len(rt.SCORE_WORDS):
+            scores.selectItem(self._start_score - 1)
+            self.setFocusId(LIST_SCORES)
+        else:
+            self.setFocusId(BUTTON_SKIP)
 
     def onClick(self, controlId: int) -> None:
         if controlId == LIST_SCORES:
