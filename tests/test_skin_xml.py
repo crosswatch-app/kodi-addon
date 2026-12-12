@@ -544,3 +544,22 @@ def test_every_button_sets_its_own_text_offset():
         for control in ET.parse(window).getroot().iter("control"):
             if control.get("type") == "button":
                 assert control.findtext("textoffsetx") == "10", (window.name, control.get("id"))
+
+
+def test_right_from_the_choices_goes_to_the_button_that_confirms_them():
+    """Done and Start sit below the choices; right is the one-press way out of a list or a
+    toggle that has no sideways use of its own."""
+    cases = [
+        ("crosswatch-who.xml", "200", "20"),  # names -> Done
+        ("crosswatch-list.xml", "100", "22"),  # rows -> Done (Close when read-only)
+        ("crosswatch-sync-setup.xml", "12", "10"),  # send ratings toggle -> Start
+    ]
+    for name, source, target in cases:
+        root = ET.parse(SKIN / "1080i" / name).getroot()
+        found = root.find(f".//control[@id='{source}']")
+        assert found is not None, (name, source)
+        assert _nav(found, "onright") == [(None, target)], name
+        assert _nav(found, "onleft") == [], name
+        button = root.find(f".//control[@id='{target}']")
+        assert button is not None and button.get("type") == "button", (name, target)
+        assert button.findtext("visible") == found.findtext("visible"), name

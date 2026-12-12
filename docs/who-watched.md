@@ -56,7 +56,7 @@ It never asks at the start, so playback is never held up.
 
 - Press OK on each person who watched; you can tick several. "Everyone" ticks them all (or
   clears them all when all are ticked).
-- Press Done to send the watch with the people you ticked.
+- Press Done to send the watch with the people you ticked. Right from the names jumps to Done.
 - Skip, Back, or Done with nobody ticked sends it with no viewer. Nothing is remembered, so you
   are asked again next time.
 
