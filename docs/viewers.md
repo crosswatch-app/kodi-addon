@@ -17,9 +17,10 @@ See [What the warnings mean](#what-the-warnings-mean).
 
 ## Add a viewer
 
-If CrossWatch has user profiles assigned to this Kodi's routes, Add viewer lists those people;
-otherwise you type the name. Picking is the safer way: the name is CrossWatch's own, so it
-cannot be mistyped, and it follows a rename in CrossWatch.
+If CrossWatch has user profiles assigned to this Kodi's routes, or names in their username
+whitelists, Add viewer lists those people; otherwise you type the name. Picking is the safer way:
+the name is CrossWatch's own, so it cannot be mistyped, and a profile's name follows a rename in
+CrossWatch.
 
 ### Pick people from CrossWatch
 
@@ -39,7 +40,8 @@ cannot be mistyped, and it follows a rename in CrossWatch.
 
 The list holds every CrossWatch user profile that is assigned to a route on this Kodi without a
 username whitelist, minus the people already added. A route with a whitelist takes the names in
-it rather than the profile's, so its profile is not listed. A profile shows up here once a route
+it rather than the profile's, so its profile is not listed; with CrossWatch v0.16.3 or newer, the
+names in that whitelist are listed instead (a name that is also a listed profile's appears once). A profile shows up here once a route
 on this Kodi is assigned to it in CrossWatch and the add-on has checked in, which it does every
 five minutes. For someone who has no profile, select "Type a name".
 
@@ -129,6 +131,13 @@ it goes to the new name too.
 If another viewer already has the new name, the add-on leaves both alone. Remove that
 other viewer, or rename its profile in CrossWatch if it is linked, and the rename follows at
 the next check-in.
+
+A viewer linked to a whitelist name follows a change of case, spaces or punctuation in that
+entry like a profile rename. Any other change makes it a different name to CrossWatch: at its next
+check-in the add-on unlinks that viewer. It keeps its name, playlists and remembered answers and
+gets its Rename button back; rename it to the new whitelist name. The same happens to a viewer
+whose user profile is no longer assigned to a route on this Kodi, and it links again by itself
+when a person with its name is listed.
 
 Existing viewers whose names match one of CrossWatch's people are linked at the add-on's first
 check-in with a CrossWatch that lists people, and take the profile's exact spelling. A viewer

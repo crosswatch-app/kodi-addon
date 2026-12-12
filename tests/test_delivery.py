@@ -273,6 +273,23 @@ def test_a_ping_without_people_changes_no_viewer(tmp_path):
     assert store.viewers() == [Viewer(name="anna")]
 
 
+def test_a_viewer_whose_whitelist_name_was_renamed_is_unlinked_and_saved(tmp_path):
+    from resources.lib import log as logmod
+
+    logged: list[str] = []
+    logmod.configure(log_dir=None, debug=False, sink=lambda message, level: logged.append(message))
+    linked = [Viewer(name="chloe", playlists=("Kids",), person_id="whitelist:chloe")]
+    kodi, delivery, on_routes, _, store, memory = _people_delivery(tmp_path, linked)
+    memory.remember("show:tvdb:1", ("chloe",))
+    on_routes(_facts(Person("whitelist:chloe smith", "Chloe Smith")))
+    delivery.publish_status()
+    assert store.viewers() == [Viewer(name="chloe", playlists=("Kids",))]
+    remembered = memory.recall("show:tvdb:1")
+    assert remembered is not None and remembered.viewers == ("chloe",)
+    assert kodi.notifications == []
+    assert any("people.viewer_unlinked" in message and "count=1" in message for message in logged)
+
+
 def test_people_from_a_replaced_connection_change_nothing(tmp_path):
     _, delivery, on_routes, _, store, _ = _people_delivery(tmp_path, [Viewer(name="Anna", person_id="p1")])
     delivery.build(_settings(token="new"))

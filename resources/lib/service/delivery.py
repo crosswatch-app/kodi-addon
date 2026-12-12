@@ -153,6 +153,8 @@ class Delivery:
             _log.info("people.viewer_renamed", answers=answers, kept=kept)
             # The new name alone: Estuary's toast cuts long text off.
             self._kodi.notify(self._kodi.localised(VIEWER_RENAMED_HEADING), new)
+        if result.unlinked:
+            _log.info("people.viewer_unlinked", count=result.unlinked)
         if result.linked:
             _log.info("people.viewer_linked", count=result.linked)
 
