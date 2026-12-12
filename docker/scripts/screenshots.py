@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Capture every CrossWatch window into docs/screenshots/<screen>/, cropped to the window.
 
-Runs against the Flatpak Kodi on an X display (the test rig): installs this checkout and a
+Runs against the Flatpak Kodi 21 (stable branch) on an X display (the test rig): installs this checkout and a
 development-only helper add-on (screenshot_helper/), restarts Kodi so new strings and the
 helper load, then opens each scene in screenshot_helper/scenes.json with demo data and
 captures it. Kodi's debug overlay is switched off for the run and restored afterwards.
@@ -43,6 +43,9 @@ MARGIN = 24
 SHOW_LOG_INFO = "debug.showloginfo"
 # Kodi's own default, used when guisettings.xml does not name a port.
 DEFAULT_WEBSERVER_PORT = 8080
+# Kodi 21, the oldest Kodi the add-on supports. Without a branch, flatpak picks whichever
+# Kodi is installed for the user first, which can be a Kodi 22 beta.
+KODI = ["flatpak", "run", "--branch=stable", "tv.kodi.Kodi"]
 
 
 def rpc(url: str, method: str, params: dict | None = None) -> object:
@@ -96,7 +99,7 @@ def install(url: str, display: str) -> None:
         wait_for(lambda: not alive(url), "Kodi to quit")
         time.sleep(3)
     subprocess.Popen(
-        ["flatpak", "run", "tv.kodi.Kodi"],
+        KODI,
         env={**os.environ, "DISPLAY": display},
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
