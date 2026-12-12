@@ -1,6 +1,42 @@
 CrossWatch for Kodi Changelog
 =============================
 
+v1.2.0 (2026-12-12)
+-------------------
+New Features:
+  - A "Rating window starts on" setting under Viewers, shown when
+    rating is on, picks where the cursor is when the rating window
+    opens: Skip (the default and the behaviour so far, so a stray OK
+    sends nothing) or a score from 1 to 10, so OK sends that score at
+    once (#100). Settings.rating_start, clamped to 0..10;
+    RateRequest.start_score; RatingDialog.fill selects that score and
+    focuses the score list.
+
+Bug Fixes:
+  - Fixed: a viewer linked to a name in a route's username whitelist
+    (which Add viewer lists from CrossWatch 0.16.3) stayed linked to
+    the old name after that entry was renamed in CrossWatch, with no
+    Rename button; removing and re-adding it lost its remembered
+    answers. A whitelist name's person id is the name, so a rename
+    drops the id. people.reconcile now unlinks a viewer whose person
+    is no longer in the ping reply's people list: it keeps its name,
+    playlists and answers, and links again when a person with its name
+    is listed. The same applies to a profile no longer assigned to a
+    route on this Kodi. A reply without a people list changes nothing.
+    Logged as people.viewer_unlinked.
+
+Improvements:
+  - The add-on's summary, description and fanart present library sync
+    next to reporting who watched what.
+  - media.resolved also logs which ids the episode itself carries
+    (kinds only, never values), so a service refusing an episode for
+    missing ids can be traced from the add-on's log.
+
+Internal:
+  - Live checks run against CrossWatch 0.16.3, including a route
+    whitelist name; docs screenshots are taken on Kodi 21
+    (screenshots.py pins the stable branch); zensical 0.1.4.
+
 v1.1.6 (2026-12-07)
 -------------------
 Bug Fixes:
