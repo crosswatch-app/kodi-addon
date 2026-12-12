@@ -126,9 +126,12 @@ def test_a_respelled_viewer_is_left_alone_on_the_next_ping():
 
 
 def test_a_link_whose_respelling_clashes_is_skipped():
+    # "anna b" would be respelled onto the other viewer's name; that viewer, unlinked from its
+    # gone person, links on its exact spelling instead.
     viewers = [Viewer(name="anna b"), Viewer(name="Anna B.", person_id="p-gone")]
     result = reconcile(viewers, [ANNA])
-    assert result.viewers == viewers and result.skipped == 1 and not result.changed
+    assert result.viewers == [Viewer(name="anna b"), Viewer(name="Anna B.", person_id="p-anna")]
+    assert result.skipped == 1 and result.unlinked == 1 and result.linked == 1
 
 
 def test_reconcile_renames_a_linked_viewer():
@@ -144,9 +147,25 @@ def test_a_rename_onto_another_viewers_name_is_skipped():
     assert result.viewers == viewers and result.skipped == 1 and result.renamed == ()
 
 
-def test_a_person_gone_from_the_reply_leaves_the_viewer_linked():
-    viewers = [Viewer(name="Anna", person_id="p-anna")]
-    assert reconcile(viewers, [BEN]).viewers == viewers
+def test_a_person_gone_from_the_reply_unlinks_the_viewer():
+    # A whitelist name's id is the name, so renaming it in CrossWatch drops the old id. A viewer
+    # left linked to it could not be renamed: Rename is for unlinked viewers only.
+    result = reconcile([Viewer(name="Anna", playlists=("A",), person_id="p-anna")], [BEN])
+    assert result.viewers == [Viewer(name="Anna", playlists=("A",))]
+    assert result.unlinked == 1 and result.linked == 0 and result.renamed == () and result.changed
+
+
+def test_an_unlinked_viewer_links_again_to_a_person_its_name_matches():
+    renamed = Person("whitelist:annab", "Anna B.")
+    result = reconcile([Viewer(name="anna b", person_id="whitelist:annab-old")], [renamed])
+    assert result.viewers == [Viewer(name="Anna B.", person_id="whitelist:annab")]
+    assert result.unlinked == 1 and result.linked == 1 and result.renamed == (("anna b", "Anna B."),)
+
+
+def test_an_empty_people_list_unlinks_every_linked_viewer():
+    viewers = [Viewer(name="Anna B.", person_id="p-anna"), Viewer(name="bob")]
+    result = reconcile(viewers, [])
+    assert result.viewers == [Viewer(name="Anna B."), Viewer(name="bob")] and result.unlinked == 1
 
 
 def test_nothing_to_do_reports_no_change():
