@@ -5,7 +5,7 @@
 #
 # uv leaves out every version published after <cutoff>. Choose it so nothing in the lock
 # is less than 48 hours old, freshly published versions being where compromised releases
-# surface; 2026-11-21T00:00:00Z for zensical 0.1.3.
+# surface; 2026-12-10T00:00:00Z for zensical 0.1.4.
 #
 # Kept apart from the dev lock so the gates' venv never mixes with the docs build's
 # Markdown and Pygments stack. CI installs from requirements-docs.lock with
