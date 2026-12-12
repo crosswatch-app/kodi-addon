@@ -81,8 +81,9 @@ kinds of playlist cannot be used and are not offered.
 
 ![Picking playlists](screenshots/playlists/playlist-picker.png)
 
-Tick or untick a playlist with OK, then press Done to save, or Cancel to change nothing. Use
-the search box to narrow a long list; ticked playlists that the search hides stay ticked.
+Tick or untick a playlist with OK, then press Done to save, or Cancel to change nothing. Right
+from the list jumps to Done; this works in every pick list. Use the search box to narrow a long
+list; ticked playlists that the search hides stay ticked.
 
 "Also Ben, Chloe" next to a playlist means those viewers have it too. Everything in a shared
 playlist is credited to all of them, which is right for a family playlist and wrong for one
