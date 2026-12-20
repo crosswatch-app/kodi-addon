@@ -11,9 +11,11 @@ The tick also tells the engine when a settings script left something for it: the
 or the started file changed (scripts write no setting; connection.py says why). It also
 tells the engine when Kodi turned quiet (nothing played for
 PLAYBACK_QUIET_SECONDS), a new playlist index, and the scan count, which is resynced from
-Kodi now and then because a scan's end notification can be missed.
+Kodi now and then because a scan's end notification can be missed. When sync has failed for
+FAILING_NOTICE_SECONDS, the first quiet tick shows a notification, once per Kodi start.
 
-Log events: sync.hooks.bad_notification (debug), sync.hooks.person_mark (debug).
+Log events: sync.hooks.bad_notification (debug), sync.hooks.person_mark (debug),
+sync.hooks.failing_shown (info).
 """
 
 from __future__ import annotations
@@ -26,7 +28,7 @@ from resources.lib import status
 from resources.lib.config import Settings
 from resources.lib.kodi import KodiApi
 from resources.lib.log import get_logger
-from resources.lib.sync.constants import PLAYBACK_QUIET_SECONDS, RATING_SCAN_SECONDS
+from resources.lib.sync.constants import FAILING_NOTICE_SECONDS, PLAYBACK_QUIET_SECONDS, RATING_SCAN_SECONDS
 from resources.lib.sync.files import InboxRecord, read_started
 from resources.lib.sync.local import FileIndex, MarkGate, PersonBuffer, RecentPlays, classify, update_item
 from resources.lib.sync.ownership import IndexSnapshot
@@ -37,6 +39,9 @@ _log = get_logger("sync")
 
 # Before the first look at the script files, which only seeds what was there at start.
 _UNSEEN = object()
+# "CrossWatch library sync" / "Failing for an hour. See its status." Estuary's toast cuts a
+# message off after about 38 characters.
+FAILING_HEADING, FAILING_MESSAGE = 30264, 30263
 
 _SCAN_STARTED = frozenset({"VideoLibrary.OnScanStarted", "VideoLibrary.OnCleanStarted"})
 _SCAN_FINISHED = frozenset({"VideoLibrary.OnScanFinished", "VideoLibrary.OnCleanFinished"})
@@ -46,6 +51,9 @@ class Engine(Protocol):
     """What the hooks call on the sync engine (sync/engine.py)."""
 
     server_backed_rows: frozenset[tuple[str, int]]
+
+    @property
+    def failing_since(self) -> float | None: ...
 
     def on_settings(self, settings: Settings) -> None: ...
     def on_scan(self, active: bool, at: float | None = None) -> None: ...
@@ -100,6 +108,7 @@ class SyncHooks:
         self._viewers = viewers
         self._viewers_seen: object = None
         self._on_viewers_changed = on_viewers_changed
+        self._failing_shown = False
 
     # -- notifications ---------------------------------------------------------------
 
@@ -189,6 +198,8 @@ class SyncHooks:
         if quiet != self._quiet:
             self._quiet = quiet
             self._engine.on_quiet(quiet)
+        if quiet and not self._failing_shown:
+            self._show_failing(now)
         if snapshot is not self._snapshot:
             self._snapshot = snapshot
             self._engine.on_snapshot(snapshot)
@@ -219,6 +230,16 @@ class SyncHooks:
             first = self._scans_read_at is None
             self._scans_read_at = now
             self._resync_scans(first)
+
+    def _show_failing(self, now: float) -> None:
+        """Sync that has failed for a long while gets one notification per Kodi start, never
+        during playback. The status window says why; a toast can only point there."""
+        since = self._engine.failing_since
+        if since is None or now - since < FAILING_NOTICE_SECONDS:
+            return
+        self._failing_shown = True
+        _log.info("sync.hooks.failing_shown", seconds=int(now - since))
+        self._kodi.notify(self._kodi.localised(FAILING_HEADING), self._kodi.localised(FAILING_MESSAGE))
 
     def _resync_scans(self, first: bool) -> None:
         """Kodi starts its startup scan before service add-ons (Application.cpp:818 vs :832),

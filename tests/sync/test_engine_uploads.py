@@ -552,3 +552,38 @@ def test_a_failing_judgment_keeps_the_worker_and_tries_again(tmp_path, monkeypat
     monkeypatch.undo()
     rig.engine._follow_owner_moves()
     assert rig.engine.state.viewers["kv-a"].full_due
+
+
+def test_a_failed_upload_is_logged_with_its_size_and_the_answer(tmp_path):
+    from resources.lib import log as logmod
+
+    logged: list[tuple[str, int]] = []
+    logmod.configure(log_dir=None, debug=False, sink=lambda message, level: logged.append((message, level)))
+    rig = CwRig(tmp_path)
+    # A firewall's 403 page: not CrossWatch answering.
+    rig.cw.script("upload", Reply(status=403, body={"blocked": True}))
+    rig.ready()
+    rig.judged()
+    rig.run(2)
+    [(line, level)] = [(m, lv) for m, lv in logged if "sync.upload.failed" in m]
+    assert level == logmod.WARNING
+    [body] = rig.uploads()
+    rows = sum(len(body[k]) for k in ("movies", "episodes", "tvshows"))
+    for field in ("viewer=kv-a", "kind=full", "part=1", "parts=1", f"rows={rows}", "status=403",
+                  "error=not_crosswatch", "from_crosswatch=False"):  # fmt: skip
+        assert field in line, field
+    assert "bytes=" in line and "bytes=0" not in line
+
+
+def test_failing_since_follows_the_oldest_failing_viewer_and_clears_on_success(tmp_path):
+    rig = CwRig(tmp_path)
+    rig.cw.script("upload", Reply(status=403, body={"blocked": True}), ok(complete=True))
+    rig.ready()
+    assert rig.engine.failing_since is None
+    rig.judged()
+    rig.run(2)
+    assert rig.engine.failing_since == rig.clock.now
+    rig.clock.now += 60
+    rig.judged(upload_seq=0)
+    rig.run(3)
+    assert rig.engine.failing_since is None
