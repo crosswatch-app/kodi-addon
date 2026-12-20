@@ -723,6 +723,17 @@ def test_backoff_grows_and_success_clears_it():
     assert cleared.failures == 0 and cleared.backoff_until == 0 and cleared.error == ""
 
 
+def test_failing_since_marks_the_first_failure_of_a_run_and_success_clears_it():
+    state = _state(**{"kv-a": READY})
+    state, _ = on_error(state, "kv-a", "full", _err(403, "not_crosswatch", cw=False), NOW)
+    state, _ = on_error(state, "kv-a", "full", _err(403, "not_crosswatch", cw=False), NOW + 900)
+    assert state.viewers["kv-a"].failing_since == NOW
+    state = on_success(state, "kv-a")
+    assert state.viewers["kv-a"].failing_since == 0
+    state, _ = on_error(state, "kv-a", "delta", _err(0, "network", cw=False), NOW + 2000)
+    assert state.viewers["kv-a"].failing_since == NOW + 2000
+
+
 def test_viewer_unknown_pings_and_names_the_viewer_after_two():
     state, vs, _ = _fail(READY, "delta", _err(409, "viewer_unknown"))
     assert vs.viewer_unknown == 1 and vs.error == "" and next_action(state, NOW) == Ping()

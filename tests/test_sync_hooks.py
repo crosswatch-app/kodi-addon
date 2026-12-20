@@ -8,7 +8,7 @@ from resources.lib.config import KEY_SYNC_STATE, Settings
 from resources.lib.constants import SYNC_LINE_NOT_SET_UP, SYNC_LINE_ON, SYNC_LINE_STOPPED
 from resources.lib.playlist_index import PlaylistIndex
 from resources.lib.service.sync_hooks import SyncHooks
-from resources.lib.sync.constants import PLAYBACK_QUIET_SECONDS, RATING_SCAN_SECONDS
+from resources.lib.sync.constants import FAILING_NOTICE_SECONDS, PLAYBACK_QUIET_SECONDS, RATING_SCAN_SECONDS
 from resources.lib.sync.files import StartedFile, stop_started, write_started
 from resources.lib.sync.local import FileIndex, MarkGate, PersonBuffer, RecentPlays, file_signature
 from resources.lib.sync.ownership import IndexSnapshot
@@ -24,6 +24,7 @@ KODIS: dict[int, FakeKodi] = {}
 @dataclass
 class EngineSpy:
     server_backed_rows: frozenset[tuple[str, int]] = frozenset()
+    failing_since: float | None = None
     calls: list[tuple[str, Any]] = field(default_factory=list)
 
     def _note(self, name: str, value: Any = None) -> None:
@@ -232,3 +233,37 @@ def test_the_sync_line_is_put_back_after_an_old_settings_copy(tmp_path):
     kodi.settings[KEY_SYNC_STATE] = "Not set up"
     hooks.on_settings(settings)
     assert kodi.settings[KEY_SYNC_STATE] == f"#{SYNC_LINE_ON}"
+
+
+def test_sync_failing_for_an_hour_is_shown_once_and_never_during_playback(tmp_path):
+    hooks, engine, clock, _, _, _ = _hooks(tmp_path)
+    kodi = KODIS[id(hooks)]
+    snapshot = IndexSnapshot(index=PlaylistIndex(), built_at=1.0, invalidated_at=0.0, viewers=())
+    engine.failing_since = clock.now
+    clock.now += FAILING_NOTICE_SECONDS - 1
+    hooks.tick(playing=False, snapshot=snapshot)
+    assert kodi.notifications == []
+    clock.now += 1
+    hooks.tick(playing=True, snapshot=snapshot)
+    clock.now += PLAYBACK_QUIET_SECONDS - 1
+    hooks.tick(playing=False, snapshot=snapshot)
+    assert kodi.notifications == []
+    clock.now += 1
+    hooks.tick(playing=False, snapshot=snapshot)
+    assert kodi.notifications == [("#30264", "#30263")]
+    # Once per Kodi start, though sync goes on failing.
+    clock.now += 2 * FAILING_NOTICE_SECONDS
+    hooks.tick(playing=False, snapshot=snapshot)
+    assert len(kodi.notifications) == 1
+
+
+def test_sync_that_recovered_shows_nothing(tmp_path):
+    hooks, engine, clock, _, _, _ = _hooks(tmp_path)
+    kodi = KODIS[id(hooks)]
+    snapshot = IndexSnapshot(index=PlaylistIndex(), built_at=1.0, invalidated_at=0.0, viewers=())
+    engine.failing_since = clock.now
+    clock.now += FAILING_NOTICE_SECONDS - 10
+    engine.failing_since = None
+    clock.now += FAILING_NOTICE_SECONDS
+    hooks.tick(playing=False, snapshot=snapshot)
+    assert kodi.notifications == []

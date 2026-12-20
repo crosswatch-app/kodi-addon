@@ -245,7 +245,55 @@ itself.
 ### Syncing `<name>` hit a problem
 
 Something failed on the way, for example the network or a certificate, and the add-on tries
-again by itself. The code in brackets says what; Kodi's log has the details.
+again by itself. The code in brackets says what; `sync.upload.failed` in Kodi's log has the
+details of a failed upload. When nothing has got through for over an hour, Kodi also shows a
+notification, "CrossWatch library sync: Failing for an hour. See its status.", once per Kodi
+start and never while something plays.
+
+With `not_crosswatch`, something other than CrossWatch answered, such as a reverse proxy or a
+firewall in front of it. If it never clears while playback still reaches CrossWatch, see
+[A firewall refuses the library upload](#a-firewall-refuses-the-library-upload).
+
+### A firewall refuses the library upload
+
+When library sync first starts, and at least once a day after that, the add-on sends each
+viewer's whole library to CrossWatch in one compressed request: every film and episode with
+its ids and watched state. For a library of a thousand episodes that is tens of thousands of
+values. A web application firewall in front of CrossWatch can limit how many values one
+request may hold and refuse a larger one before CrossWatch sees it. Playback reports and small
+sync changes are well under such limits, so they still get through.
+
+What you see:
+
+- The library sync status shows "Syncing `<name>` hit a problem (not_crosswatch); it tries
+  again." and it never clears.
+- Kodi's log shows `sync.upload.failed` with `kind=full`, `status=403` and
+  `error=not_crosswatch`; `rows=` and `bytes=` say how large the refused request was.
+- The reverse proxy's access log shows `POST` requests to
+  `/webhook/kodiwatcher/sync/v1/upload` answered with `403`, about every 15 minutes per
+  viewer.
+
+The fix is to exempt that one address from the firewall's limit on the number of values,
+rather than raising the limit for every site: checking a request takes longer the more values
+it holds. What the exemption gives up: values over the limit reach CrossWatch without the
+firewall's rules looking at them. CrossWatch checks the add-on's token before it reads the
+request.
+
+**CrowdSec AppSec.** CrowdSec AppSec unpacks the compressed request, allows 1000 values by
+default, and logs `protocol error: too_many_args` when it refuses one. Add an AppSec
+configuration with this hook, replacing `crosswatch.example.com` with the host name Kodi uses
+for CrossWatch (and the path, if CrossWatch sits under a sub-path):
+
+```yaml
+pre_eval:
+  - filter: req.Host == "crosswatch.example.com" && req.Method == "POST" && req.URL.Path == "/webhook/kodiwatcher/sync/v1/upload"
+    apply:
+      - AllowProtocolError(ProtocolErrorTooManyArgs)
+```
+
+List the configuration under `appsec_configs` in CrowdSec's AppSec acquisition file, then
+restart CrowdSec. The next upload goes through without any step in Kodi. Tested with CrowdSec
+1.8.3.
 
 ### `<name>`'s first sync came more than a day after setup
 
