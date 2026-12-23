@@ -185,7 +185,11 @@ comes down. One of these:
   CrossWatch's Kodi panel (see
   [Link each viewer in CrossWatch](library-sync.md#link-each-viewer-in-crosswatch)).
 - CrossWatch also reaches this Kodi by its address (Kodi's web server, JSON-RPC). CrossWatch
-  then syncs that Kodi itself and leaves the add-on out. Remove that connection in CrossWatch.
+  then syncs that Kodi itself and leaves the add-on out. In CrossWatch 0.16.4 or later, choose
+  "Turn off JSON-RPC" in CrossWatch's Kodi settings, next to "Library sync uses JSON-RPC while
+  it is connected". The add-on, its pairing and the Watcher routes stay; sync pairs on that
+  profile move to the add-on. CrossWatch refuses while a route sends scrobbles to this Kodi,
+  because that still needs JSON-RPC.
 
 The line goes away at the next heartbeat after the fix, within five minutes.
 
