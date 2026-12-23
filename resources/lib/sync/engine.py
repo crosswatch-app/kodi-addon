@@ -267,6 +267,12 @@ class SyncEngine:
         at = [vs.failed_at for vs in self._state.viewers.values() if vs.failing_since]
         return max(at) if at else None
 
+    @property
+    def refused(self) -> bool:
+        """CrossWatch refused the token or has no sync endpoint: nothing is requested until
+        that changes, so no newer failure follows. Read by the service thread."""
+        return self._state.unauthorized or self._state.no_sync
+
     # -- lifecycle ----------------------------------------------------------------------
 
     def start(self) -> None:

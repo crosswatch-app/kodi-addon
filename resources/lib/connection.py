@@ -51,6 +51,10 @@ def split_token(url: str) -> tuple[str, str]:
         pairs = parse_qsl(parts.query, keep_blank_values=True)
     except ValueError:
         return url, ""
+    if "@" in parts.query:
+        # A login whose password holds "?": cutting there would lose the "@" that keeps the
+        # rest of the address out of the log. A real token holds none.
+        return url, ""
     tokens = [value.strip() for key, value in pairs if key == "token"]
     if not tokens:
         return url, ""

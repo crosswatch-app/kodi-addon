@@ -26,6 +26,7 @@ class EngineSpy:
     server_backed_rows: frozenset[tuple[str, int]] = frozenset()
     failing_since: float | None = None
     failed_at: float | None = None
+    refused: bool = False
     calls: list[tuple[str, Any]] = field(default_factory=list)
 
     def _note(self, name: str, value: Any = None) -> None:
@@ -293,6 +294,19 @@ def test_one_failure_before_a_long_film_waits_for_a_failure_after_it(tmp_path):
     # Sync has not tried again since the film: an hour-old failure says nothing yet.
     assert kodi.notifications == []
     _fail(engine, clock, since=start)
+    tick()
+    assert kodi.notifications == [("#30264", "#30263")]
+
+
+def test_a_refusal_is_shown_after_playback_though_nothing_is_tried_again(tmp_path):
+    _, engine, clock, kodi, _, tick = _failing_hooks(tmp_path)
+    _fail(engine, clock)
+    engine.refused = True
+    tick(playing=True)
+    clock.now += FAILING_NOTICE_SECONDS
+    tick(playing=True)
+    assert kodi.notifications == []
+    clock.now += PLAYBACK_QUIET_SECONDS
     tick()
     assert kodi.notifications == [("#30264", "#30263")]
 

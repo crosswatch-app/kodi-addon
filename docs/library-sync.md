@@ -197,7 +197,8 @@ to their services.
 In the add-on settings, Library sync category, choose **Library sync status**.
 When sync has not got through to CrossWatch for over an hour, Kodi shows a short notification
 pointing here, once per Kodi start. It waits until nothing is playing and sync has tried again
-and failed, and it never appears on a device where sync is stopped. The hour counts again
+and failed (after CrossWatch refused the token or has no sync, nothing is tried again and it
+does not wait for that), and it never appears on a device where sync is stopped. The hour counts again
 from each Start.
 
 ![The status screen](screenshots/sync/sync-status.png)

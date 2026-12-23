@@ -89,8 +89,10 @@ def validate_webhook_url(url: str) -> str:
         # urlsplit checks the port only when it is read, so a bad one would otherwise surface
         # later as a plain ValueError that no caller of this function expects.
         port = parts.port
-    except ValueError as exc:
-        raise InvalidWebhookUrl(f"unparseable webhook URL: {redact(_loggable(url))}") from exc
+    except ValueError:
+        # The ValueError quotes the address, login included, so it is not chained: a traceback
+        # would print it.
+        raise InvalidWebhookUrl(f"unparseable webhook URL: {redact(_loggable(url))}") from None
     if port == 0:
         # A valid number, but no server listens on it: the connect would only fail later.
         raise InvalidWebhookUrl(f"webhook URL has port 0: {redact(_loggable(url))}")
@@ -203,6 +205,7 @@ class HttpReporter:
         self._timeout = timeout
         self._factory = connection_factory or open_connection
         self._safe_url = redact(_loggable(url))
+        self._has_login = "@" in url
         self._connection = connection_id(url)
         self._abort = abort
         self._clock = clock
@@ -281,6 +284,11 @@ class HttpReporter:
             return "accepted"
         return "refused" if outcome == "refused" else "unreachable"
 
+    def _why(self, exc: Exception) -> str:
+        """An error for the log. http.client can quote the host, and in an address whose
+        password holds "@" and "/" that is a piece of the password, without an "@" to tell."""
+        return type(exc).__name__ if self._has_login else str(exc)
+
     def _attempt(self, body: bytes, kind: str, ticket: PingTicket | None = None) -> _Outcome:
         """One request, judged.
 
@@ -292,7 +300,7 @@ class HttpReporter:
         try:
             connection = self._connect()
         except Exception as exc:
-            _log.warning("reporter.failed", url=self._safe_url, event=kind, error=_loggable(str(exc)))
+            _log.warning("reporter.failed", url=self._safe_url, event=kind, error=self._why(exc))
             return "retry"
         try:
             return self._exchange(connection, body, kind, ticket)
@@ -307,7 +315,7 @@ class HttpReporter:
             connection.request("POST", self._path, body=body, headers=dict(self._headers))
         except Exception as exc:
             # Nothing was necessarily written, so this is safe to retry.
-            _log.warning("reporter.failed", url=self._safe_url, event=kind, error=_loggable(str(exc)))
+            _log.warning("reporter.failed", url=self._safe_url, event=kind, error=self._why(exc))
             return "retry"
 
         try:
@@ -320,7 +328,7 @@ class HttpReporter:
             # /scrobble/* endpoints, which dedupe server side and answer 409, and the media
             # sinks set a watched flag, which is idempotent. So losing the response is worth
             # another attempt, where previously it cost the event.
-            _log.warning("reporter.lost_response", url=self._safe_url, event=kind, error=_loggable(str(exc)))
+            _log.warning("reporter.lost_response", url=self._safe_url, event=kind, error=self._why(exc))
             return "retry"
 
         if 500 <= status < 600:

@@ -57,6 +57,8 @@ class Engine(Protocol):
     def failing_since(self) -> float | None: ...
     @property
     def failed_at(self) -> float | None: ...
+    @property
+    def refused(self) -> bool: ...
 
     def on_settings(self, settings: Settings) -> None: ...
     def on_scan(self, active: bool, at: float | None = None) -> None: ...
@@ -246,11 +248,14 @@ class SyncHooks:
         during playback. The status window says why; a toast can only point there.
 
         Sync does not run during playback, so a single failure before a long film is an hour
-        old when it ends: a failure after Kodi turned quiet must show the run goes on. A run
+        old when it ends: a failure after Kodi turned quiet must show the run goes on, unless
+        CrossWatch refused sync outright, after which nothing is tried again. A run
         counts from the last Start or Stop, and a device where sync is not running is told
         nothing."""
         since, failed = self._engine.failing_since, self._engine.failed_at
-        if since is None or failed is None or self._quiet_since is None or failed < self._quiet_since:
+        if since is None or failed is None or self._quiet_since is None:
+            return
+        if failed < self._quiet_since and not self._engine.refused:
             return
         if self._sync_changed_at is not None:
             since = max(since, self._sync_changed_at)

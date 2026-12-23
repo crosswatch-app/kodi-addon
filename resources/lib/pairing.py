@@ -46,7 +46,8 @@ def normalise_address(text: str) -> str | None:
     # The scheme check comes before trimming slashes, or "http://" would read as a host.
     if "://" not in address:
         address = f"http://{address}"
-    address = address.rstrip("/")
+    # A browser's address bar can leave an empty "#" or "?" at the end.
+    address = address.rstrip("/?#")
     if address.endswith(WEBHOOK_PATH):
         address = address[: -len(WEBHOOK_PATH)].rstrip("/")
     try:

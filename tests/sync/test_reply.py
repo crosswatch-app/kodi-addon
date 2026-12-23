@@ -81,3 +81,9 @@ def test_viewer_next_change_and_run_pending() -> None:
 def test_library_has_sync_device_reason() -> None:
     reply = parse_reply({"version": 1, "enabled": False, "reason": "library_has_sync_device", "viewers": []})
     assert reply is not None and not reply.enabled and reply.reason == "library_has_sync_device"
+
+
+def test_connection_id_of_an_address_that_cannot_be_split_is_empty() -> None:
+    # NFKC turns the full-width question mark into a real one, which urlsplit refuses.
+    assert connection_id("http://user:pa\uff1fss@host:8787/webhook/kodiwatcher") == ""
+    assert connection_id("http://[::1:8787/webhook/kodiwatcher") == ""
