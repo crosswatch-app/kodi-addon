@@ -1,7 +1,7 @@
 CrossWatch for Kodi Changelog
 =============================
 
-v1.3.2 (unreleased)
+v1.3.2 (2026-12-23)
 -------------------
 Bug Fixes:
   - Fixed: part of a password in the CrossWatch address could still
