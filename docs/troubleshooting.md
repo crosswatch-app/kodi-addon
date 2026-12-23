@@ -252,7 +252,7 @@ Something failed on the way, for example the network or a certificate, and the a
 again by itself. The code in brackets says what; `sync.upload.failed` in Kodi's log has the
 details of a failed upload. When nothing has got through for over an hour, Kodi also shows a
 notification, "CrossWatch library sync: Failing for an hour. See its status.", once per Kodi
-start and never while something plays.
+start, after a new attempt failed while nothing was playing.
 
 With `not_crosswatch`, something other than CrossWatch answered, such as a reverse proxy or a
 firewall in front of it. If it never clears while playback still reaches CrossWatch, see

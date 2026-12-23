@@ -70,6 +70,13 @@ class InvalidWebhookUrl(ValueError):
     pass
 
 
+def _loggable(text: str) -> str:
+    """A login in an address (user:password@) is never used, but may be typed. A password can
+    hold any character, including the ones that end the log's own login pattern, so text
+    that may hold one is left out whole."""
+    return "<may hold a login>" if "@" in text else text
+
+
 def validate_webhook_url(url: str) -> str:
     """Accept only http and https.
 
@@ -83,16 +90,16 @@ def validate_webhook_url(url: str) -> str:
         # later as a plain ValueError that no caller of this function expects.
         port = parts.port
     except ValueError as exc:
-        raise InvalidWebhookUrl(f"unparseable webhook URL: {redact(url)}") from exc
+        raise InvalidWebhookUrl(f"unparseable webhook URL: {redact(_loggable(url))}") from exc
     if port == 0:
         # A valid number, but no server listens on it: the connect would only fail later.
-        raise InvalidWebhookUrl(f"webhook URL has port 0: {redact(url)}")
+        raise InvalidWebhookUrl(f"webhook URL has port 0: {redact(_loggable(url))}")
     if parts.scheme.lower() not in ALLOWED_SCHEMES or not parts.netloc:
-        raise InvalidWebhookUrl(f"webhook URL must be http or https: {redact(url)}")
+        raise InvalidWebhookUrl(f"webhook URL must be http or https: {redact(_loggable(url))}")
     if parts.fragment:
         # The request is built from path + query, so a fragment would be dropped silently,
         # and a token containing '#' would be truncated to something the receiver rejects.
-        raise InvalidWebhookUrl(f"webhook URL must not contain a fragment: {redact(url)}")
+        raise InvalidWebhookUrl(f"webhook URL must not contain a fragment: {redact(_loggable(url))}")
     return url
 
 
@@ -195,7 +202,7 @@ class HttpReporter:
         self._path = target.path
         self._timeout = timeout
         self._factory = connection_factory or open_connection
-        self._safe_url = redact(url)
+        self._safe_url = redact(_loggable(url))
         self._connection = connection_id(url)
         self._abort = abort
         self._clock = clock
@@ -285,7 +292,7 @@ class HttpReporter:
         try:
             connection = self._connect()
         except Exception as exc:
-            _log.warning("reporter.failed", url=self._safe_url, event=kind, error=str(exc))
+            _log.warning("reporter.failed", url=self._safe_url, event=kind, error=_loggable(str(exc)))
             return "retry"
         try:
             return self._exchange(connection, body, kind, ticket)
@@ -300,7 +307,7 @@ class HttpReporter:
             connection.request("POST", self._path, body=body, headers=dict(self._headers))
         except Exception as exc:
             # Nothing was necessarily written, so this is safe to retry.
-            _log.warning("reporter.failed", url=self._safe_url, event=kind, error=str(exc))
+            _log.warning("reporter.failed", url=self._safe_url, event=kind, error=_loggable(str(exc)))
             return "retry"
 
         try:
@@ -313,7 +320,7 @@ class HttpReporter:
             # /scrobble/* endpoints, which dedupe server side and answer 409, and the media
             # sinks set a watched flag, which is idempotent. So losing the response is worth
             # another attempt, where previously it cost the event.
-            _log.warning("reporter.lost_response", url=self._safe_url, event=kind, error=str(exc))
+            _log.warning("reporter.lost_response", url=self._safe_url, event=kind, error=_loggable(str(exc)))
             return "retry"
 
         if 500 <= status < 600:

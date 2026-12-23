@@ -12,7 +12,8 @@ or the started file changed (scripts write no setting; connection.py says why). 
 tells the engine when Kodi turned quiet (nothing played for
 PLAYBACK_QUIET_SECONDS), a new playlist index, and the scan count, which is resynced from
 Kodi now and then because a scan's end notification can be missed. When sync has failed for
-FAILING_NOTICE_SECONDS, the first quiet tick shows a notification, once per Kodi start.
+FAILING_NOTICE_SECONDS and is still failing once Kodi is quiet, a notification says so, once
+per Kodi start.
 
 Log events: sync.hooks.bad_notification (debug), sync.hooks.person_mark (debug),
 sync.hooks.failing_shown (info).
@@ -54,6 +55,8 @@ class Engine(Protocol):
 
     @property
     def failing_since(self) -> float | None: ...
+    @property
+    def failed_at(self) -> float | None: ...
 
     def on_settings(self, settings: Settings) -> None: ...
     def on_scan(self, active: bool, at: float | None = None) -> None: ...
@@ -109,6 +112,10 @@ class SyncHooks:
         self._viewers_seen: object = None
         self._on_viewers_changed = on_viewers_changed
         self._failing_shown = False
+        # When Kodi last turned quiet, and when a settings script last changed what sync
+        # does (Start, Stop): the failure notice counts only failures after both.
+        self._quiet_since: float | None = None
+        self._sync_changed_at: float | None = None
 
     # -- notifications ---------------------------------------------------------------
 
@@ -197,9 +204,8 @@ class SyncHooks:
         quiet = not playing and (self._last_played is None or now - self._last_played >= PLAYBACK_QUIET_SECONDS)
         if quiet != self._quiet:
             self._quiet = quiet
+            self._quiet_since = now if quiet else None
             self._engine.on_quiet(quiet)
-        if quiet and not self._failing_shown:
-            self._show_failing(now)
         if snapshot is not self._snapshot:
             self._snapshot = snapshot
             self._engine.on_snapshot(snapshot)
@@ -218,6 +224,7 @@ class SyncHooks:
             first = self._script_files_seen is _UNSEEN
             self._script_files_seen = files
             if not first:
+                self._sync_changed_at = now
                 # The engine reads the started file with the settings, so Start reaches it
                 # through them; then the request, which retries a record Start just made.
                 if self._settings is not None:
@@ -230,16 +237,39 @@ class SyncHooks:
             first = self._scans_read_at is None
             self._scans_read_at = now
             self._resync_scans(first)
+        # Last, so a Start or Stop seen on this tick counts.
+        if quiet and not self._failing_shown:
+            self._show_failing(now)
 
     def _show_failing(self, now: float) -> None:
         """Sync that has failed for a long while gets one notification per Kodi start, never
-        during playback. The status window says why; a toast can only point there."""
-        since = self._engine.failing_since
-        if since is None or now - since < FAILING_NOTICE_SECONDS:
+        during playback. The status window says why; a toast can only point there.
+
+        Sync does not run during playback, so a single failure before a long film is an hour
+        old when it ends: a failure after Kodi turned quiet must show the run goes on. A run
+        counts from the last Start or Stop, and a device where sync is not running is told
+        nothing."""
+        since, failed = self._engine.failing_since, self._engine.failed_at
+        if since is None or failed is None or self._quiet_since is None or failed < self._quiet_since:
+            return
+        if self._sync_changed_at is not None:
+            since = max(since, self._sync_changed_at)
+        if now - since < FAILING_NOTICE_SECONDS or not self._sync_running():
             return
         self._failing_shown = True
         _log.info("sync.hooks.failing_shown", seconds=int(now - since))
         self._kodi.notify(self._kodi.localised(FAILING_HEADING), self._kodi.localised(FAILING_MESSAGE))
+
+    def _sync_running(self) -> bool:
+        if self._settings is None or not self._started_path:
+            return False
+        started = read_started(self._started_path)
+        return (
+            started is not None
+            and started.connection == connection_id(self._settings.webhook_base_url)
+            and not started.stopped
+            and not started.paused
+        )
 
     def _resync_scans(self, first: bool) -> None:
         """Kodi starts its startup scan before service add-ons (Application.cpp:818 vs :832),

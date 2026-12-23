@@ -87,9 +87,11 @@ class ViewerState:
     full_again: bool = False
     # Failed requests in a row, for the backoff; a success clears it.
     failures: int = 0
-    # When the current run of failed requests began (the worker's clock); 0 while the last
-    # request went through. The service thread tells the household after a long run.
+    # When the current run of failed requests began, and when its latest failure was (the
+    # worker's clock); both 0 while the last request went through. The service thread tells
+    # the household after a long run, once a failure shows the run is still going.
     failing_since: float = 0.0
+    failed_at: float = 0.0
     # 409 viewer_unknown in a row: after two the status names the viewer.
     viewer_unknown: int = 0
     # Rows per list in a full's part; halved after a 413, never below MIN_PART_ROWS.
@@ -443,7 +445,16 @@ def session_start(state: EngineState, now: float) -> EngineState:
     a full for every viewer the next reply maps. A full that was going up when the last
     session ended is never resumed: a new one goes with a higher seq."""
     viewers = {
-        v: replace(vs, full_in_progress=False, in_flight=False, full_again=False, uploads_stopped="", failures=0)
+        v: replace(
+            vs,
+            full_in_progress=False,
+            in_flight=False,
+            full_again=False,
+            uploads_stopped="",
+            failures=0,
+            failing_since=0.0,
+            failed_at=0.0,
+        )
         for v, vs in state.viewers.items()
     }
     return replace(arm_gate(replace(state, viewers=viewers), now), start_full_pending=True)
@@ -663,7 +674,7 @@ def on_error(
     A full in progress goes on with its next part after a backoff, the failed part sent again;
     only a failure of the full itself starts it over."""
     vs = state.viewers.get(viewer, ViewerState())
-    vs = replace(vs, in_flight=False, failing_since=vs.failing_since or now)
+    vs = replace(vs, in_flight=False, failing_since=vs.failing_since or now, failed_at=now)
     outcome = ErrorOutcome()
     stops = False
     if not err.from_crosswatch:
@@ -733,7 +744,9 @@ def on_error(
 def on_success(state: EngineState, viewer: str) -> EngineState:
     """A request for this viewer went through: the backoff and the error clear."""
     vs = state.viewers.get(viewer, ViewerState())
-    vs = replace(vs, in_flight=False, failures=0, failing_since=0.0, viewer_unknown=0, error="", backoff_until=0.0)
+    vs = replace(
+        vs, in_flight=False, failures=0, failing_since=0.0, failed_at=0.0, viewer_unknown=0, error="", backoff_until=0.0
+    )
     return replace(state, viewers={**state.viewers, viewer: vs})
 
 

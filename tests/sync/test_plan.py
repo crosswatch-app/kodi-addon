@@ -728,10 +728,18 @@ def test_failing_since_marks_the_first_failure_of_a_run_and_success_clears_it():
     state, _ = on_error(state, "kv-a", "full", _err(403, "not_crosswatch", cw=False), NOW)
     state, _ = on_error(state, "kv-a", "full", _err(403, "not_crosswatch", cw=False), NOW + 900)
     assert state.viewers["kv-a"].failing_since == NOW
+    assert state.viewers["kv-a"].failed_at == NOW + 900
     state = on_success(state, "kv-a")
-    assert state.viewers["kv-a"].failing_since == 0
+    assert state.viewers["kv-a"].failing_since == state.viewers["kv-a"].failed_at == 0
     state, _ = on_error(state, "kv-a", "delta", _err(0, "network", cw=False), NOW + 2000)
     assert state.viewers["kv-a"].failing_since == NOW + 2000
+
+
+def test_a_new_session_starts_a_new_failing_run():
+    state = _state(**{"kv-a": READY})
+    state, _ = on_error(state, "kv-a", "full", _err(0, "network", cw=False), NOW)
+    vs = session_start(state, NOW + 10).viewers["kv-a"]
+    assert vs.failing_since == vs.failed_at == 0
 
 
 def test_viewer_unknown_pings_and_names_the_viewer_after_two():
