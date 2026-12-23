@@ -1,7 +1,7 @@
 CrossWatch for Kodi Changelog
 =============================
 
-v1.3.0 (unreleased)
+v1.3.0 (2026-12-23)
 -------------------
 New Features:
   - When library sync has failed for an hour, the add-on shows one
