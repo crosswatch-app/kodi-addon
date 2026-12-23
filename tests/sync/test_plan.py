@@ -33,6 +33,7 @@ from resources.lib.sync.plan import (
     active,
     arm_gate,
     daily_full_due,
+    failing_since,
     first_round_settled,
     late_seed,
     local_active,
@@ -818,3 +819,25 @@ def test_413_on_acks_halves_the_batch_and_keeps_uploads():
     assert vs.ack_batch == 250 and not vs.uploads_stopped and vs.part_rows == MAX_ROWS_PER_LIST
     _, vs, _ = _fail(replace(READY, ack_batch=1), "ack", _err(0, "request_too_large", cw=False))
     assert vs.ack_batch == 1 and not vs.uploads_stopped
+
+
+@pytest.mark.parametrize(
+    ("vs", "goes_on"),
+    [
+        (ViewerState(full_due=True), False),
+        (ViewerState(full_in_progress=True), False),
+        (ViewerState(first_full_committed=True), False),
+        (ViewerState(), True),
+        (ViewerState(first_full_committed=True, uploads_stopped="too_large"), True),
+    ],
+)
+def test_an_old_failure_counts_only_when_nothing_is_tried_again(vs, goes_on):
+    state = _state(**{"kv-a": replace(vs, failing_since=NOW, failed_at=NOW)})
+    assert failing_since(state, NOW) == NOW
+    assert failing_since(state, NOW + 1) == (NOW if goes_on else None)
+    assert failing_since(replace(state, no_sync=True), NOW + 1) == NOW
+
+
+def test_a_refused_first_full_counts_as_failing_after_playback():
+    state, _ = on_error(_state(**{"kv-a": ViewerState(full_due=True)}), "kv-a", "full", _err(400, "bad"), NOW)
+    assert failing_since(state, NOW + 7200) == NOW

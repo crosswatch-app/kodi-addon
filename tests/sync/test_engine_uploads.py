@@ -579,21 +579,20 @@ def test_failing_since_follows_the_oldest_failing_viewer_and_clears_on_success(t
     rig = CwRig(tmp_path)
     rig.cw.script("upload", Reply(status=403, body={"blocked": True}), ok(complete=True))
     rig.ready()
-    assert rig.engine.failing_since is None
+    assert rig.engine.failing_since(0.0) is None
     rig.judged()
     rig.run(2)
-    assert rig.engine.failing_since == rig.engine.failed_at == rig.clock.now
+    assert rig.engine.failing_since(rig.clock.now) == rig.clock.now
     rig.clock.now += 60
     rig.judged(upload_seq=0)
     rig.run(3)
-    assert rig.engine.failing_since is None and rig.engine.failed_at is None
+    assert rig.engine.failing_since(0.0) is None
 
 
-def test_a_refused_token_marks_sync_refused(tmp_path):
+def test_a_refused_token_counts_as_failing_after_playback(tmp_path):
     rig = CwRig(tmp_path)
     rig.cw.script("upload", Reply(status=401, body={"ok": False, "error": "unauthorized"}))
     rig.ready()
-    assert not rig.engine.refused
     rig.judged()
     rig.run(2)
-    assert rig.engine.refused and rig.engine.failing_since == rig.clock.now
+    assert rig.engine.failing_since(rig.clock.now + 7200) == rig.clock.now

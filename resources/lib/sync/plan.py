@@ -741,6 +741,27 @@ def on_error(
     return arm_gate(state, now), outcome
 
 
+def failing_since(state: EngineState, quiet_since: float) -> float | None:
+    """When the oldest run of failed requests that is known to go on began, or None.
+
+    Nothing is sent during playback, so a run goes on only when a request failed after Kodi
+    turned quiet, or when nothing will be tried again by itself: CrossWatch refused the token
+    or has no sync, uploads stopped, or the first full was refused and none is due."""
+    stopped = state.unauthorized or state.no_sync
+    since = [
+        vs.failing_since
+        for vs in state.viewers.values()
+        if vs.failing_since
+        and (
+            stopped
+            or vs.failed_at >= quiet_since
+            or vs.uploads_stopped
+            or not (vs.first_full_committed or vs.full_due or vs.full_in_progress)
+        )
+    ]
+    return min(since) if since else None
+
+
 def on_success(state: EngineState, viewer: str) -> EngineState:
     """A request for this viewer went through: the backoff and the error clear."""
     vs = state.viewers.get(viewer, ViewerState())

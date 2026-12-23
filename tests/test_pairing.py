@@ -176,3 +176,8 @@ def test_a_rejected_certificate_has_its_own_outcome():
 def test_an_empty_fragment_or_query_after_the_address_is_dropped(tail):
     address = normalise_address(f"http://192.168.1.2:8787{tail}")
     assert address == "http://192.168.1.2:8787"
+
+
+@pytest.mark.parametrize("tail", ["/#/webhook/kodiwatcher", "#/webhook/kodiwatcher", "/?/webhook/kodiwatcher"])
+def test_a_fragment_mark_before_the_webhook_path_is_dropped(tail):
+    assert normalise_address(f"http://192.168.1.2:8787{tail}") == "http://192.168.1.2:8787"
