@@ -49,9 +49,10 @@ def normalise_address(text: str) -> str | None:
     # A browser's address bar can leave an empty "#" or "?" at the end.
     address = address.rstrip("/?#")
     if address.endswith(WEBHOOK_PATH):
-        address = address[: -len(WEBHOOK_PATH)].rstrip("/")
+        address = address[: -len(WEBHOOK_PATH)].rstrip("/?#")
     try:
-        target = target_of(address)
+        # With the path exchange_code adds, so an address accepted here is never refused there.
+        target = target_of(f"{address}{PAIR_PATH}")
     except InvalidWebhookUrl:
         return None
     if "?" in target.path or not target.host:

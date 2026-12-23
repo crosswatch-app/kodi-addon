@@ -24,10 +24,13 @@ KODIS: dict[int, FakeKodi] = {}
 @dataclass
 class EngineSpy:
     server_backed_rows: frozenset[tuple[str, int]] = frozenset()
-    failing_since: float | None = None
-    failed_at: float | None = None
-    refused: bool = False
+    since: float | None = None
+    failed_at: float = 0.0
+    stopped: bool = False
     calls: list[tuple[str, Any]] = field(default_factory=list)
+
+    def failing_since(self, quiet_since: float) -> float | None:
+        return self.since if self.stopped or self.failed_at >= quiet_since else None
 
     def _note(self, name: str, value: Any = None) -> None:
         self.calls.append((name, value))
@@ -253,7 +256,7 @@ def _failing_hooks(tmp_path):
 
 
 def _fail(engine, clock, since=None):
-    engine.failing_since = clock.now if since is None else since
+    engine.since = clock.now if since is None else since
     engine.failed_at = clock.now
 
 
@@ -301,7 +304,7 @@ def test_one_failure_before_a_long_film_waits_for_a_failure_after_it(tmp_path):
 def test_a_refusal_is_shown_after_playback_though_nothing_is_tried_again(tmp_path):
     _, engine, clock, kodi, _, tick = _failing_hooks(tmp_path)
     _fail(engine, clock)
-    engine.refused = True
+    engine.stopped = True
     tick(playing=True)
     clock.now += FAILING_NOTICE_SECONDS
     tick(playing=True)
@@ -315,7 +318,7 @@ def test_sync_that_recovered_shows_nothing(tmp_path):
     _, engine, clock, kodi, _, tick = _failing_hooks(tmp_path)
     _fail(engine, clock)
     clock.now += FAILING_NOTICE_SECONDS - 10
-    engine.failing_since = engine.failed_at = None
+    engine.since = None
     clock.now += FAILING_NOTICE_SECONDS
     tick()
     assert kodi.notifications == []

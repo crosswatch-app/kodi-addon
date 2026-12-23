@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import http.client
 import itertools
 import json
+import ssl
 import threading
 import time
 import traceback
@@ -28,6 +30,7 @@ from resources.lib.reporter import (
     OutboxLane,
     ReporterQueue,
     Verdict,
+    error_text,
     event_kind,
     target_of,
     validate_webhook_url,
@@ -200,11 +203,45 @@ def test_a_piece_of_a_password_taken_for_the_host_never_reaches_the_log(lines, r
     assert failed and all("error=InvalidURL" in line and "s s" not in line for line in failed)
 
 
-def test_an_error_for_an_address_without_a_login_keeps_its_text(lines, reporter_factory):
-    connection = FakeConnection(raises=OSError("connection refused"))
-    reporter = reporter_factory("http://host/webhook/kodiwatcher", connection_factory=lambda *a, **k: connection)
-    assert reporter.report(_event(), DEVICE) is False
-    assert any("error=connection refused" in line for line in lines)
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://user:pa?ss%40host%3A8787%2Fwebhook%2Fkodiwatcher%3Fx=1",
+        "http://user:pass\uff20host:8787/webhook/kodiwatcher",
+        "http://user:12/ss\uff20host:8787/webhook/kodiwatcher",
+        "http://nas:8787/webhook/kodiwatcher",
+    ],
+)
+@pytest.mark.parametrize("answer", [None, b"{}", b'{"ok": true}', b'{"ok": true, "ignored": true}', b"<html>"])
+def test_no_piece_of_the_address_is_ever_logged(url, answer, lines, reporter_factory):
+    raises = OSError(f"no route to {url}") if answer is None else None
+    connection = FakeConnection(FakeResponse(body=answer or b""), raises)
+    try:
+        reporter = reporter_factory(url, connection_factory=lambda *a, **k: connection)
+        reporter.report(_event(), DEVICE)
+    except InvalidWebhookUrl as exc:
+        lines.append(str(exc))
+    assert lines
+    assert not any(piece in line for line in lines for piece in ("user", "pa?", "pass", "ss\uff20", "nas", "8787"))
+
+
+@pytest.mark.parametrize(
+    ("exc", "text"),
+    [
+        (ConnectionRefusedError(111, "Connection refused"), "ConnectionRefusedError: Connection refused"),
+        (TimeoutError("timed out"), "TimeoutError"),
+        (http.client.InvalidURL("URL can't contain control characters. 's s'"), "InvalidURL"),
+        (UnicodeError("label 'ss' too long"), "UnicodeError"),
+    ],
+)
+def test_a_connection_error_is_logged_as_its_type_and_the_systems_reason(exc, text):
+    assert error_text(exc) == text
+
+
+def test_a_certificate_error_keeps_its_code_but_not_the_host():
+    exc = ssl.SSLCertVerificationError(1, "certificate verify failed: Hostname mismatch, not valid for 'ss'")
+    exc.reason = "CERTIFICATE_VERIFY_FAILED"
+    assert error_text(exc) == "SSLCertVerificationError: CERTIFICATE_VERIFY_FAILED"
 
 
 def test_a_refused_address_leaves_no_login_in_a_traceback():

@@ -8,8 +8,8 @@ is and what the add-on writes there.
 1. **Status line.** "Not paired" means the add-on has no connection: [pair](connect.md#pairing).
    "Paired with ..." only means CrossWatch answered at some point, so go on.
 2. **Kodi's log.** `reporter.failed` means CrossWatch could not be reached: check that it runs
-   and that Kodi can reach the paired address. With `CERTIFICATE_VERIFY_FAILED` in it, the
-   `https://` certificate is not trusted; it must come from a public authority such as Let's
+   and that Kodi can reach the paired address (the status line shows it).
+   With `CERTIFICATE_VERIFY_FAILED` in it, the `https://` certificate is not trusted; it must come from a public authority such as Let's
    Encrypt. With `reason=not_crosswatch` in it, something answered at that address, but not
    CrossWatch's add-on endpoint. A reverse proxy's login page is one cause: let Kodi's requests
    to `/webhook/kodiwatcher` past the login, or pair with an address that reaches CrossWatch
@@ -344,7 +344,8 @@ The add-on then also writes `crosswatch.log` in the `logs` folder of its data fo
 `userdata` is). It is capped at 500 KB plus three older files, with times in UTC. Switch it off
 again when you are done, because it records titles and viewer names.
 
-What the logs never contain: the webhook token and pairing codes. The normal lines in `kodi.log`
+What the logs never contain: the webhook token, pairing codes and the address of your
+CrossWatch; Settings shows which address is paired. The normal lines in `kodi.log`
 carry no titles or viewer names either. One exception outside the add-on's control: with
 Kodi's own debug logging on, `kodi.log` records the one-time code that a [Link](connect.md#link-shortcut)
 hands over. It is used up by then.

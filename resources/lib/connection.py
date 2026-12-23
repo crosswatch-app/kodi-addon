@@ -52,8 +52,8 @@ def split_token(url: str) -> tuple[str, str]:
     except ValueError:
         return url, ""
     if "@" in parts.query:
-        # A login whose password holds "?": cutting there would lose the "@" that keeps the
-        # rest of the address out of the log. A real token holds none.
+        # A login whose password holds "?": what follows is not a query, and cutting it there
+        # would store a mangled address. A real token holds no "@".
         return url, ""
     tokens = [value.strip() for key, value in pairs if key == "token"]
     if not tokens:

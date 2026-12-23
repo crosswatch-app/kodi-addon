@@ -252,26 +252,10 @@ class SyncEngine:
         self.server_backed_rows: frozenset[tuple[str, int]] = frozenset()
         self.epochs: Mapping[str, int] = MappingProxyType({})
 
-    @property
-    def failing_since(self) -> float | None:
-        """When the oldest viewer's current run of failed requests began, or None. Read by the
-        service thread: the state is replaced whole, never changed in place, so one read of
-        it is consistent."""
-        since = [vs.failing_since for vs in self._state.viewers.values() if vs.failing_since]
-        return min(since) if since else None
-
-    @property
-    def failed_at(self) -> float | None:
-        """When the latest failed request of any viewer was, or None while none is failing.
-        Read by the service thread, like failing_since."""
-        at = [vs.failed_at for vs in self._state.viewers.values() if vs.failing_since]
-        return max(at) if at else None
-
-    @property
-    def refused(self) -> bool:
-        """CrossWatch refused the token or has no sync endpoint: nothing is requested until
-        that changes, so no newer failure follows. Read by the service thread."""
-        return self._state.unauthorized or self._state.no_sync
+    def failing_since(self, quiet_since: float) -> float | None:
+        """plan.failing_since for the service thread: the state is replaced whole, never
+        changed in place, so one read of it is consistent."""
+        return plan.failing_since(self._state, quiet_since)
 
     # -- lifecycle ----------------------------------------------------------------------
 
