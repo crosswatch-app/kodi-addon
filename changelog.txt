@@ -1,6 +1,35 @@
 CrossWatch for Kodi Changelog
 =============================
 
+v1.3.0 (unreleased)
+-------------------
+New Features:
+  - When library sync has failed for an hour, the add-on shows one
+    notification, "CrossWatch library sync: Failing for an hour. See
+    its status.", at most once per Kodi start and never during
+    playback; a successful upload restarts the hour (#119). Each
+    viewer records when its failures started (failing_since); logged
+    as sync.hooks.failing_shown.
+  - Right from a list jumps to the button that confirms it: in the
+    who-watched window (to Done), every pick list (to Done, or Close
+    when the list is read-only) and library sync setup (from the
+    "send ratings" toggle to Start), so a remote needs one press
+    instead of several Downs (#117).
+
+Improvements:
+  - A failed library upload is logged as sync.upload.failed with the
+    viewer, list, part, rows, bytes, the HTTP status and whether the
+    answer came from CrossWatch, so a firewall or proxy refusing the
+    upload shows up in the add-on's log (#119).
+
+Documentation:
+  - Troubleshooting has a section on firewalls that refuse the library
+    upload (tested with CrowdSec 1.8.3), and says how CrossWatch
+    0.16.4 and later turns off JSON-RPC while keeping the add-on.
+
+Internal:
+  - Live checks run against CrossWatch 0.17.1.
+
 v1.2.0 (2026-12-12)
 -------------------
 New Features:
