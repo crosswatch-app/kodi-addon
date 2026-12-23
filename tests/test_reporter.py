@@ -4,6 +4,7 @@ import itertools
 import json
 import threading
 import time
+import traceback
 from dataclasses import replace
 from typing import Any
 
@@ -188,6 +189,29 @@ def test_a_failed_delivery_never_logs_a_password_in_the_address(password, lines,
     assert reporter.report(_event(), DEVICE) is False
     failed = [line for line in lines if "reporter.failed" in line]
     assert failed and not any("ss" in line for line in failed)
+
+
+def test_a_piece_of_a_password_taken_for_the_host_never_reaches_the_log(lines, reporter_factory):
+    """The password "p@s s/x" ends the address at its slash, so "s s" becomes the host, and
+    http.client's own error quotes it without an "@"."""
+    reporter = reporter_factory("http://user:p@s s/x@host:8787/webhook/kodiwatcher")
+    assert reporter.report(_event(), DEVICE) is False
+    failed = [line for line in lines if "reporter.failed" in line]
+    assert failed and all("error=InvalidURL" in line and "s s" not in line for line in failed)
+
+
+def test_an_error_for_an_address_without_a_login_keeps_its_text(lines, reporter_factory):
+    connection = FakeConnection(raises=OSError("connection refused"))
+    reporter = reporter_factory("http://host/webhook/kodiwatcher", connection_factory=lambda *a, **k: connection)
+    assert reporter.report(_event(), DEVICE) is False
+    assert any("error=connection refused" in line for line in lines)
+
+
+def test_a_refused_address_leaves_no_login_in_a_traceback():
+    with pytest.raises(InvalidWebhookUrl) as raised:
+        validate_webhook_url("http://user:pa\uff1fss@host:8787/webhook/kodiwatcher")
+    assert "ss" not in "".join(traceback.format_exception_only(type(raised.value), raised.value))
+    assert raised.value.__cause__ is None and raised.value.__suppress_context__
 
 
 def test_log_reporter_reports_success_and_keeps_names_out_of_info(lines, reporter_factory):

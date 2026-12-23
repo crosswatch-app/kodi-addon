@@ -97,3 +97,8 @@ def test_a_failed_move_keeps_the_old_settings(tmp_path):
     assert migrate(kodi) is False
     assert kodi.writes == []
     assert current(kodi) == Connection(url=URL, token="tok")
+
+
+def test_a_password_with_a_question_mark_is_not_cut_at_it():
+    url = "http://user:12?x&token=y@nas:8787/webhook/kodiwatcher"
+    assert split_token(url) == (url, "")

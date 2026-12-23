@@ -12,7 +12,6 @@ write on it.
 from __future__ import annotations
 
 from typing import Callable
-from urllib.parse import urlsplit
 
 from resources.lib import log as logmod
 from resources.lib import paths, status
@@ -45,6 +44,7 @@ from resources.lib.pairing import (
     normalise_address,
     normalise_code,
 )
+from resources.lib.reporter import InvalidWebhookUrl, target_of
 
 _log = logmod.get_logger("config")
 
@@ -122,11 +122,11 @@ def manual(kodi: KodiApi) -> bool:
         return False
     url, token = split_token(typed)
     try:
-        parts = urlsplit(url)
-    except ValueError:
-        # A lone "[" or "]" in the host: urlsplit refuses it as a broken IPv6 address.
-        parts = None
-    if parts is None or parts.scheme not in ("http", "https") or not parts.netloc:
+        # The reporter's own check, so an address it would refuse is never stored.
+        usable = bool(target_of(url).host)
+    except InvalidWebhookUrl:
+        usable = False
+    if not usable:
         kodi.ok(heading, status.fill(kodi.localised(PAIR_BAD_ADDRESS), url))
         return False
     if not token:

@@ -241,6 +241,9 @@ def test_a_cancelled_manual_setup_changes_nothing(answers, tmp_path):
         "file:///etc/passwd?token=t",
         "http://?token=t",
         "http://[::1:8787/webhook/kodiwatcher",
+        "http://nas:notaport/webhook/kodiwatcher",
+        "http://user:pa\uff1fss@nas:8787/webhook/kodiwatcher",
+        "http://nas:8787/webhook/kodiwatcher#settings",
     ],
 )
 def test_a_manual_url_that_is_not_http_is_refused(typed, tmp_path):

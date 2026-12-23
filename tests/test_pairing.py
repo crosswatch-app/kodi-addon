@@ -170,3 +170,9 @@ def test_a_rejected_certificate_has_its_own_outcome():
     error = ssl.SSLCertVerificationError(1, "certificate verify failed: self-signed certificate")
     result, _ = _exchange(Connection(raises=error), address="https://nas:8443")
     assert result.outcome == "certificate"
+
+
+@pytest.mark.parametrize("tail", ["#", "/#", "?", "/?", "/webhook/kodiwatcher#"])
+def test_an_empty_fragment_or_query_after_the_address_is_dropped(tail):
+    address = normalise_address(f"http://192.168.1.2:8787{tail}")
+    assert address == "http://192.168.1.2:8787"
