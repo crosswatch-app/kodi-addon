@@ -173,6 +173,23 @@ def test_validate_error_never_contains_the_token():
         raise AssertionError("expected InvalidWebhookUrl")
 
 
+@pytest.mark.parametrize("password", ["p@ss", "p'ss", 'p"ss', "p ss", "p/ss"])
+def test_validate_error_never_contains_a_password(password):
+    with pytest.raises(InvalidWebhookUrl) as raised:
+        validate_webhook_url(f"ftp://user:{password}@host:8787/webhook/kodiwatcher")
+    assert "ss" not in str(raised.value)
+
+
+@pytest.mark.parametrize("password", ["p@ss", "p'ss", "p ss"])
+def test_a_failed_delivery_never_logs_a_password_in_the_address(password, lines, reporter_factory):
+    url = f"http://user:{password}@host/webhook/kodiwatcher"
+    connection = FakeConnection(raises=OSError(f"connection refused to {url}"))
+    reporter = reporter_factory(url, connection_factory=lambda *a, **k: connection)
+    assert reporter.report(_event(), DEVICE) is False
+    failed = [line for line in lines if "reporter.failed" in line]
+    assert failed and not any("ss" in line for line in failed)
+
+
 def test_log_reporter_reports_success_and_keeps_names_out_of_info(lines, reporter_factory):
     assert LogReporter().report(_event(), DEVICE) is True
     info = [line for line in lines if "reporter.event" in line]

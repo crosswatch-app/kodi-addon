@@ -234,7 +234,15 @@ def test_a_cancelled_manual_setup_changes_nothing(answers, tmp_path):
     _unchanged(kodi, tmp_path)
 
 
-@pytest.mark.parametrize("typed", ["nas:8787/webhook/kodiwatcher", "file:///etc/passwd?token=t", "http://?token=t"])
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "nas:8787/webhook/kodiwatcher",
+        "file:///etc/passwd?token=t",
+        "http://?token=t",
+        "http://[::1:8787/webhook/kodiwatcher",
+    ],
+)
 def test_a_manual_url_that_is_not_http_is_refused(typed, tmp_path):
     kodi = _paired(tmp_path, input_answers=[typed, "tok"])
     assert connect.manual(kodi) is False

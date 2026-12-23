@@ -25,6 +25,7 @@ KODIS: dict[int, FakeKodi] = {}
 class EngineSpy:
     server_backed_rows: frozenset[tuple[str, int]] = frozenset()
     failing_since: float | None = None
+    failed_at: float | None = None
     calls: list[tuple[str, Any]] = field(default_factory=list)
 
     def _note(self, name: str, value: Any = None) -> None:
@@ -235,35 +236,99 @@ def test_the_sync_line_is_put_back_after_an_old_settings_copy(tmp_path):
     assert kodi.settings[KEY_SYNC_STATE] == f"#{SYNC_LINE_ON}"
 
 
-def test_sync_failing_for_an_hour_is_shown_once_and_never_during_playback(tmp_path):
-    hooks, engine, clock, _, _, _ = _hooks(tmp_path)
-    kodi = KODIS[id(hooks)]
+def _failing_hooks(tmp_path):
+    """Hooks on a device where sync runs, quiet since the first tick."""
+    path = str(tmp_path / "started.json")
+    write_started(path, StartedFile(connection=connection_id(URL), start_id="s"))
+    kodi = FakeKodi(rpc_handlers={"XBMC.GetInfoBooleans": lambda p: {"Library.IsScanningVideo": False}})
+    engine, clock = EngineSpy(), Clock()
+    hooks = SyncHooks(kodi=kodi, engine=engine, own=OwnWrites(), plays=RecentPlays(), files=FileIndex(),
+                      gate=MarkGate(path, file_signature), buffer=PersonBuffer(), clock=clock, utc_now=lambda: "T",
+                      script_files=lambda: file_signature(path), started_path=path)  # fmt: skip
+    hooks.on_settings(Settings(webhook_base_url=URL, webhook_token="t"))
     snapshot = IndexSnapshot(index=PlaylistIndex(), built_at=1.0, invalidated_at=0.0, viewers=())
-    engine.failing_since = clock.now
+    hooks.tick(playing=False, snapshot=snapshot)
+    return hooks, engine, clock, kodi, path, lambda playing=False: hooks.tick(playing=playing, snapshot=snapshot)
+
+
+def _fail(engine, clock, since=None):
+    engine.failing_since = clock.now if since is None else since
+    engine.failed_at = clock.now
+
+
+def test_sync_failing_for_an_hour_is_shown_once_and_never_during_playback(tmp_path):
+    _, engine, clock, kodi, _, tick = _failing_hooks(tmp_path)
+    _fail(engine, clock)
+    start = clock.now
     clock.now += FAILING_NOTICE_SECONDS - 1
-    hooks.tick(playing=False, snapshot=snapshot)
+    _fail(engine, clock, since=start)
+    tick()
     assert kodi.notifications == []
     clock.now += 1
-    hooks.tick(playing=True, snapshot=snapshot)
-    clock.now += PLAYBACK_QUIET_SECONDS - 1
-    hooks.tick(playing=False, snapshot=snapshot)
+    tick(playing=True)
+    _fail(engine, clock, since=start)
+    tick(playing=True)
     assert kodi.notifications == []
-    clock.now += 1
-    hooks.tick(playing=False, snapshot=snapshot)
+    clock.now += PLAYBACK_QUIET_SECONDS
+    tick()
+    _fail(engine, clock, since=start)
+    tick()
     assert kodi.notifications == [("#30264", "#30263")]
     # Once per Kodi start, though sync goes on failing.
     clock.now += 2 * FAILING_NOTICE_SECONDS
-    hooks.tick(playing=False, snapshot=snapshot)
+    _fail(engine, clock, since=start)
+    tick()
     assert len(kodi.notifications) == 1
 
 
-def test_sync_that_recovered_shows_nothing(tmp_path):
-    hooks, engine, clock, _, _, _ = _hooks(tmp_path)
-    kodi = KODIS[id(hooks)]
-    snapshot = IndexSnapshot(index=PlaylistIndex(), built_at=1.0, invalidated_at=0.0, viewers=())
-    engine.failing_since = clock.now
-    clock.now += FAILING_NOTICE_SECONDS - 10
-    engine.failing_since = None
-    clock.now += FAILING_NOTICE_SECONDS
-    hooks.tick(playing=False, snapshot=snapshot)
+def test_one_failure_before_a_long_film_waits_for_a_failure_after_it(tmp_path):
+    _, engine, clock, kodi, _, tick = _failing_hooks(tmp_path)
+    _fail(engine, clock)
+    start = clock.now
+    tick(playing=True)
+    clock.now += 2 * FAILING_NOTICE_SECONDS
+    tick(playing=True)
+    clock.now += PLAYBACK_QUIET_SECONDS
+    tick()
+    # Sync has not tried again since the film: an hour-old failure says nothing yet.
     assert kodi.notifications == []
+    _fail(engine, clock, since=start)
+    tick()
+    assert kodi.notifications == [("#30264", "#30263")]
+
+
+def test_sync_that_recovered_shows_nothing(tmp_path):
+    _, engine, clock, kodi, _, tick = _failing_hooks(tmp_path)
+    _fail(engine, clock)
+    clock.now += FAILING_NOTICE_SECONDS - 10
+    engine.failing_since = engine.failed_at = None
+    clock.now += FAILING_NOTICE_SECONDS
+    tick()
+    assert kodi.notifications == []
+
+
+def test_stopped_sync_shows_no_failure_notice(tmp_path):
+    _, engine, clock, kodi, path, tick = _failing_hooks(tmp_path)
+    _fail(engine, clock)
+    start = clock.now
+    assert stop_started(path)
+    clock.now += 2 * FAILING_NOTICE_SECONDS
+    _fail(engine, clock, since=start)
+    tick()
+    assert kodi.notifications == []
+
+
+def test_a_new_start_counts_the_hour_again(tmp_path):
+    _, engine, clock, kodi, path, tick = _failing_hooks(tmp_path)
+    _fail(engine, clock)
+    start = clock.now
+    clock.now += FAILING_NOTICE_SECONDS
+    write_started(path, StartedFile(connection=connection_id(URL), start_id="s2"))
+    restarted = clock.now
+    _fail(engine, clock, since=start)
+    tick()
+    assert kodi.notifications == []
+    clock.now = restarted + FAILING_NOTICE_SECONDS
+    _fail(engine, clock, since=start)
+    tick()
+    assert kodi.notifications == [("#30264", "#30263")]

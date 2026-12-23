@@ -1,6 +1,28 @@
 CrossWatch for Kodi Changelog
 =============================
 
+v1.3.1 (unreleased)
+-------------------
+Bug Fixes:
+  - Fixed: a password in the CrossWatch address (user:password@host,
+    which the add-on never uses) could reach kodi.log when it held
+    "@", a quote, a space or "/": the log's login pattern stops at
+    those characters. reporter._loggable leaves out any address or
+    connection error with an "@" in it, in validate_webhook_url's
+    messages, every delivery line's url= and the error= of failed
+    and lost deliveries. Found in the review of xbmc/repo-scripts
+    #3048; already in 1.2.0.
+  - Fixed: "Enter address and token" with a lone "[" in the address
+    ended with a script error instead of the "Not a CrossWatch
+    address" message (urlsplit's ValueError, now caught).
+  - Fixed: the "Failing for an hour" notification could appear after
+    a single failure just before a long film, before sync had tried
+    again, and after library sync was stopped. It now needs a
+    failure after Kodi turned quiet (ViewerState.failed_at,
+    SyncEngine.failed_at), sync running on this device, and counts
+    the hour from the last Start or Stop; a new engine session also
+    starts a new failing run (plan.session_start).
+
 v1.3.0 (2026-12-23)
 -------------------
 New Features:

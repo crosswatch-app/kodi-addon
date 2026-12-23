@@ -582,8 +582,8 @@ def test_failing_since_follows_the_oldest_failing_viewer_and_clears_on_success(t
     assert rig.engine.failing_since is None
     rig.judged()
     rig.run(2)
-    assert rig.engine.failing_since == rig.clock.now
+    assert rig.engine.failing_since == rig.engine.failed_at == rig.clock.now
     rig.clock.now += 60
     rig.judged(upload_seq=0)
     rig.run(3)
-    assert rig.engine.failing_since is None
+    assert rig.engine.failing_since is None and rig.engine.failed_at is None

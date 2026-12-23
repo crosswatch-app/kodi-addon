@@ -121,8 +121,12 @@ def manual(kodi: KodiApi) -> bool:
     if not typed:
         return False
     url, token = split_token(typed)
-    parts = urlsplit(url)
-    if parts.scheme not in ("http", "https") or not parts.netloc:
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        # A lone "[" or "]" in the host: urlsplit refuses it as a broken IPv6 address.
+        parts = None
+    if parts is None or parts.scheme not in ("http", "https") or not parts.netloc:
         kodi.ok(heading, status.fill(kodi.localised(PAIR_BAD_ADDRESS), url))
         return False
     if not token:

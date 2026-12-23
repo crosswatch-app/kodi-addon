@@ -260,6 +260,13 @@ class SyncEngine:
         since = [vs.failing_since for vs in self._state.viewers.values() if vs.failing_since]
         return min(since) if since else None
 
+    @property
+    def failed_at(self) -> float | None:
+        """When the latest failed request of any viewer was, or None while none is failing.
+        Read by the service thread, like failing_since."""
+        at = [vs.failed_at for vs in self._state.viewers.values() if vs.failing_since]
+        return max(at) if at else None
+
     # -- lifecycle ----------------------------------------------------------------------
 
     def start(self) -> None:
