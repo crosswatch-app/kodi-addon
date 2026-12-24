@@ -32,13 +32,32 @@ Each playback event carries:
   PlexKodiConnect playback" is off; it is on by default.
 
 Only episodes and films with at least one real id (such as TMDb, TVDb or IMDb) are reported.
-The ids can come from Kodi's library or from the add-on playing the item. Music, live TV and
+The ids can come from Kodi's library or from the add-on playing the item, see
+[Episodes played by another add-on](#episodes-played-by-another-add-on). Music, live TV and
 files Kodi knows nothing about are not reported.
 
 The webhook token is sent in a request header, never in a URL.
 
 Developers: the exact payload is the
 [contract](https://github.com/crosswatch-app/kodi-addon/blob/main/docs/contract.md).
+
+## Episodes played by another add-on
+
+Some video add-ons play episodes that are not in Kodi's library. Several services need the
+show's ids for an episode, and for these only the add-on playing it can tell them.
+
+- **The add-on publishes the ids.** Many do, in the way the Trakt add-on asks for (the
+  `script.trakt.ids` window property). They are then sent as the show's ids, and the episode
+  reaches the same services as one from the library.
+- **It does not.** The episode is reported with the ids the add-on put on it, if any. Services
+  that need the show's ids refuse it. Only the add-on playing the episode can change that.
+
+Nothing in Kodi says which video published ids belong to. CrossWatch for Kodi compares them with
+the video and ignores ids that look left over from something played earlier. It waits up to
+three seconds for the ids, so the start of such an episode can be reported that much later.
+
+If the add-on playing the episode also reports to one of your services itself, such as Trakt or
+MDBList, turn that off in one of the two. Otherwise the same watch can appear there twice.
 
 ## With library sync
 
