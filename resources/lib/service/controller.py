@@ -32,6 +32,7 @@ from resources.lib.constants import (
     NOTIFY_HEADING,
     NOTIFY_UNREADABLE,
     PING_INTERVAL_SECONDS,
+    PLUGIN_IDS_IDLE_SECONDS,
     PLUGIN_IDS_WAIT_SECONDS,
     PROMPT_AUTOCLOSE_SECONDS,
     RATING_AUTOCLOSE_SECONDS,
@@ -111,6 +112,10 @@ class Controller:
         self._published_last = self._read_published("")
         self._published = PublishedIds(self._published_last)
         self._published_title: str | None = None
+        # Since when the value has been there while nothing played; None during a playback.
+        self._published_idle_since: float | None = None
+        # The tick closed a playback before Kodi's stop callback, which may still come.
+        self._stop_callback_due = False
         # The file the current playback started with, and since when Kodi plays another one.
         self._file = ""
         self._file_changed_at: float | None = None
@@ -242,6 +247,7 @@ class Controller:
         self._flush_pending(allow_prompt=False)
         self._settle_waiting()
         self._commit_published()
+        self._stop_callback_due = False
         if self._session is not None:
             self._park(self._session, reason="superseded")
             self._flush_pending(allow_prompt=False)
@@ -303,6 +309,24 @@ class Controller:
         if self._published_raw is not None:
             self._published.commit(self._published_raw, self._published_title)
             self._published_raw = None
+            self._published_idle_since = None
+
+    def _drop_unplayed(self) -> None:
+        """Whatever is published now belongs to a video that never started."""
+        self._published_last = self._read_published(self._published_last)
+        self._published.commit(self._published_last, None)
+
+    def _tick_unplayed(self) -> None:
+        if self._kodi.is_playing():
+            # Kodi is opening a video, whose ids these may be.
+            return
+        now = self._monotonic()
+        raw = self._read_published(self._published_last)
+        if raw != self._published_last or self._published_idle_since is None:
+            self._published_last = raw
+            self._published_idle_since = now
+        elif now - self._published_idle_since >= PLUGIN_IDS_IDLE_SECONDS:
+            self._published.commit(raw, None)
 
     def _look_for_ids(self) -> None:
         """Start the waiting playback if its show ids are there."""
@@ -333,10 +357,12 @@ class Controller:
 
     def _tick_published(self) -> None:
         if self._published_raw is None:
+            self._tick_unplayed()
             return
         if not self._kodi.is_playing():
             self._settle_waiting()
             self._commit_published()
+            self._stop_callback_due = True
             return
         if self._same_item():
             raw = self._read_published(self._published_last)
@@ -406,7 +432,12 @@ class Controller:
         """Park only. The stop goes out from the tick, so the callback stays trivial; a start
         still waiting for its ids goes out here, since the stop needs its session."""
         self._settle_waiting()
-        self._commit_published()
+        if self._published_raw is not None:
+            self._commit_published()
+        elif not self._stop_callback_due:
+            # Kodi reports a video that failed to start as a stop without a start.
+            self._drop_unplayed()
+        self._stop_callback_due = False
         session = self._session
         self._session = None
         if session is None:

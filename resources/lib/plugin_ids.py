@@ -9,7 +9,7 @@ object of ids, which for an episode are the show's.
 Nothing ties the property to what is playing. A plugin may set it just after playback starts,
 and nobody has to clear it, so it can still describe an earlier item. judge() decides whose
 ids they are: confirmed when the item carries one of them too, otherwise believed only when
-the value is not left over from an earlier playback.
+the value is not left over from an earlier playback, or from a video that never started.
 """
 
 from __future__ import annotations
@@ -105,7 +105,8 @@ class PublishedIds:
         return Judged(ids, confirmed=carries_number)
 
     def commit(self, raw: str, title: str | None) -> None:
-        """Record what a playback left in the property. An unchanged value keeps the title it
+        """Record a value the next playback has not published: one a playback left behind, or,
+        without a title, one whose video never started. An unchanged value keeps the title it
         came with: what played over it did not publish it."""
         if raw != self._seen:
             self._seen = raw

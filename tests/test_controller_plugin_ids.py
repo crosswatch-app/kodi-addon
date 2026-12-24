@@ -7,7 +7,7 @@ import json
 import pytest
 
 from resources.lib.config import Settings
-from resources.lib.constants import FILE_CHANGE_GRACE_SECONDS, PLUGIN_IDS_WAIT_SECONDS
+from resources.lib.constants import FILE_CHANGE_GRACE_SECONDS, PLUGIN_IDS_IDLE_SECONDS, PLUGIN_IDS_WAIT_SECONDS
 from resources.lib.models import Viewer
 from resources.lib.payload import build_payload
 from resources.lib.plugin_ids import IDS_PROPERTY
@@ -41,6 +41,7 @@ class Rig:
         self.item = _item()
         self.sent = Collector()
         self.kodi = _kodi([], overrides={"Player.GetItem": lambda params: self.item})
+        self.kodi.playing = False
         self.publish(left_over)
         self.controller = _controller(
             tmp_path, self.kodi, viewers or [Viewer(name="anna")], self.sent, settings, monotonic=lambda: self.now
@@ -365,3 +366,72 @@ def test_a_rating_carries_the_same_ids(tmp_path):
     rig.stop(completed=True)
     assert rig.kinds == ["start", "stop", "rate"]
     assert rig.ids() == {"tmdb_show": "1419", "imdb_show": "tt1219024", "tmdb": "62085"}
+
+
+def _start_without_ids(rig, title):
+    """Play an episode whose plugin publishes nothing, past the wait for its ids."""
+    rig.play(_item(title, uniqueid={"tmdb": "62085"}))
+    for _ in range(4):
+        rig.tick()
+
+
+def test_ids_of_a_video_that_failed_to_start_are_not_used(rig):
+    rig.publish(SHOW_A)
+    # Kodi reports a failed start as a stop without a start.
+    rig.stop()
+    _start_without_ids(rig, "Show B")
+    assert rig.kinds == ["start"]
+    assert rig.ids() == {"tmdb": "62085"}
+
+
+def test_trying_again_after_a_failed_start_uses_ids_the_item_confirms(rig):
+    rig.publish(SHOW_A)
+    rig.stop()
+    rig.play(_item(uniqueid={"tmdb": "1419"}), SHOW_A)
+    assert rig.ids() == {"tmdb_show": "1419", "imdb_show": "tt1219024"}
+
+
+def test_trying_the_next_episode_again_after_a_failed_start_uses_the_shows_ids(rig):
+    rig.play(_item(), SHOW_A)
+    rig.stop()
+    rig.stop()
+    rig.play(_item(), SHOW_A)
+    assert rig.ids() == {"tmdb_show": "1419", "imdb_show": "tt1219024"}
+
+
+def test_ids_that_were_there_long_before_the_start_are_not_used(rig):
+    rig.tick()
+    rig.publish(SHOW_A)
+    rig.tick()
+    rig.tick(PLUGIN_IDS_IDLE_SECONDS)
+    _start_without_ids(rig, "Show B")
+    assert rig.ids() == {"tmdb": "62085"}
+
+
+def test_ids_published_shortly_before_the_start_are_used_after_a_long_idle_time(rig):
+    rig.tick(PLUGIN_IDS_IDLE_SECONDS * 5)
+    rig.publish(SHOW_A)
+    rig.tick()
+    rig.tick(PLUGIN_IDS_IDLE_SECONDS - 1)
+    rig.play(_item())
+    assert rig.ids() == {"tmdb_show": "1419", "imdb_show": "tt1219024"}
+
+
+def test_a_video_that_takes_long_to_open_keeps_its_ids(rig):
+    rig.tick()
+    rig.publish(SHOW_A)
+    rig.tick()
+    rig.kodi.playing = True
+    rig.tick(PLUGIN_IDS_IDLE_SECONDS * 2)
+    rig.play(_item())
+    assert rig.ids() == {"tmdb_show": "1419", "imdb_show": "tt1219024"}
+
+
+def test_a_late_stop_callback_does_not_refuse_the_next_items_ids(rig):
+    rig.play(_item(), SHOW_A)
+    rig.kodi.playing = False
+    rig.tick()
+    rig.publish(SHOW_B)
+    rig.controller.on_stopped(completed=True)
+    rig.play(_item("Show B"))
+    assert rig.ids() == {"tmdb_show": "100", "imdb_show": "tt0000100"}

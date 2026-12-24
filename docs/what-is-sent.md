@@ -53,8 +53,10 @@ show's ids for an episode, and for these only the add-on playing it can tell the
   that need the show's ids refuse it. Only the add-on playing the episode can change that.
 
 Nothing in Kodi says which video published ids belong to. CrossWatch for Kodi compares them with
-the video and ignores ids that look left over from something played earlier. It waits up to
-three seconds for the ids, so the start of such an episode can be reported that much later.
+the video and ignores ids that look left over from something played earlier, or from a video
+that never started. Ids that were already there two minutes before the video started opening
+count as left over too. It waits up to three seconds for the ids, so the start of such an
+episode can be reported that much later.
 
 If the add-on playing the episode also reports to one of your services itself, such as Trakt or
 MDBList, turn that off in one of the two. Otherwise the same watch can appear there twice.
