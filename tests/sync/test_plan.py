@@ -841,3 +841,36 @@ def test_an_old_failure_counts_only_when_nothing_is_tried_again(vs, goes_on):
 def test_a_refused_first_full_counts_as_failing_after_playback():
     state, _ = on_error(_state(**{"kv-a": ViewerState(full_due=True)}), "kv-a", "full", _err(400, "bad"), NOW)
     assert failing_since(state, NOW + 7200) == NOW
+
+
+def test_a_viewer_crosswatch_no_longer_lists_does_not_count_as_failing():
+    state = _state(**{"kv-a": READY, "kv-b": READY})
+    state, _ = on_error(state, "kv-a", "delta", _err(0, "network", cw=False), NOW)
+    assert failing_since(state, NOW) == NOW
+    state, _ = on_reply(state, _reply("kv-b"), PingTicket(NOW + 60, {"kv-b": 0}), {}, NOW + 60)
+    assert failing_since(state, NOW) is None
+    # Listed again, a new failure starts a new run.
+    state, _ = on_reply(state, _reply("kv-a", "kv-b"), PingTicket(NOW + 90, {"kv-a": 0, "kv-b": 0}), {}, NOW + 90)
+    assert failing_since(state, NOW) is None
+    state, _ = on_error(state, "kv-a", "delta", _err(0, "network", cw=False), NOW + 120)
+    assert failing_since(state, NOW) == NOW + 120
+
+
+def test_a_request_that_fails_after_its_viewer_was_unlisted_does_not_count():
+    state = replace(_state(**{"kv-a": READY, "kv-b": READY}), reply=_reply("kv-b"))
+    state, _ = on_error(state, "kv-a", "delta", _err(0, "network", cw=False), NOW)
+    assert failing_since(state, NOW) is None
+
+
+def test_a_listed_viewer_keeps_its_failing_run_when_another_is_unlisted():
+    state = _state(**{"kv-a": READY, "kv-b": READY})
+    for viewer, at in (("kv-a", NOW), ("kv-b", NOW + 30)):
+        state, _ = on_error(state, viewer, "delta", _err(0, "network", cw=False), at)
+    state, _ = on_reply(state, _reply("kv-b"), PingTicket(NOW + 60, {"kv-b": 0}), {}, NOW + 60)
+    assert failing_since(state, NOW) == NOW + 30
+
+
+def test_a_refused_token_counts_even_when_its_viewer_is_unlisted():
+    state, _ = on_error(_state(**{"kv-a": READY}), "kv-a", "full", _err(401, "unauthorized"), NOW)
+    state, _ = on_reply(state, _reply(), PingTicket(NOW + 60, {}), {}, NOW + 60)
+    assert failing_since(state, NOW + 7200) == NOW
