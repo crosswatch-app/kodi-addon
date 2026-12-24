@@ -3,7 +3,9 @@ from __future__ import annotations
 import pytest
 
 from resources.lib import log as logmod
-from resources.lib.media import MediaResolver, strip_credentials
+from resources.lib.media import Candidate, MediaResolver, complete, strip_credentials
+from resources.lib.models import MediaItem
+from resources.lib.plugin_ids import Judged
 from tests.fakes import FakeKodi
 
 EPISODE_ITEM = {
@@ -406,3 +408,170 @@ def test_an_episode_without_any_id_says_none(log_lines):
     MediaResolver(_kodi(item=item)).resolve()
     [line] = [line for line in log_lines if "media.resolved" in line]
     assert "ids=none" in line and "episode_ids=none" in line
+
+
+# --- an episode a plugin plays outside the library ---------------------------
+
+PUBLISHED = {"tmdb": "1419", "imdb": "tt1219024"}
+
+
+def _plugin_item(**changes):
+    item = {**EPISODE_ITEM["item"], "tvshowid": -1, "file": "https://cdn/x.mkv?token=s3cret", "uniqueid": {}}
+    del item["id"]
+    return {"item": {**item, **changes}}
+
+
+def _candidate(**changes) -> Candidate:
+    candidate = MediaResolver(_kodi(item=_plugin_item(**changes))).resolve().candidate
+    assert candidate is not None
+    return candidate
+
+
+def _completed(candidate: Candidate, judged: Judged) -> MediaItem:
+    media = complete(candidate, judged)
+    assert media is not None
+    return media
+
+
+def test_a_typed_episode_outside_the_library_still_wants_its_show_ids():
+    resolution = MediaResolver(_kodi(item=_plugin_item(uniqueid={"tmdb": "1419"}))).resolve()
+    assert resolution.reason == "ok" and resolution.candidate is not None
+    assert resolution.media == resolution.candidate.media
+    assert resolution.candidate.media.episode_ids == {"tmdb": "1419"}
+
+
+def test_an_untyped_video_with_episode_numbers_is_only_a_candidate():
+    resolution = MediaResolver(_kodi(item=_plugin_item(type="unknown"))).resolve()
+    assert (resolution.reason, resolution.media) == ("not_library", None)
+    candidate = _candidate(type="unknown")
+    assert complete(candidate, Judged()) is None
+    media = _completed(candidate, Judged(PUBLISHED))
+    assert (media.media_type, media.season, media.episode, media.show_ids) == ("episode", 1, 1, PUBLISHED)
+
+
+def test_a_special_is_a_candidate():
+    assert _candidate(season=0).media.season == 0
+
+
+@pytest.mark.parametrize("numbers", [{"season": -1}, {"episode": -1}, {"episode": 0}, {"season": None}])
+def test_without_episode_numbers_nothing_is_looked_for(numbers):
+    typed = MediaResolver(_kodi(item=_plugin_item(**numbers))).resolve()
+    assert typed.candidate is None and typed.media is not None
+    untyped = MediaResolver(_kodi(item=_plugin_item(type="unknown", **numbers))).resolve()
+    assert (untyped.candidate, untyped.media, untyped.reason) == (None, None, "not_library")
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        EPISODE_ITEM,
+        {"item": {**EPISODE_ITEM["item"], "id": -1}},
+        _plugin_item(type="movie", season=-1, episode=-1),
+        _plugin_item(file="plugin://plugin.video.plexkodiconnect/tvshows/3595/"),
+        _plugin_item(type="unknown", id=7),
+    ],
+)
+def test_the_library_films_and_plexkodiconnect_are_no_candidates(item):
+    kodi = _kodi(item=item)
+    kodi.window_property_raises = True
+    assert MediaResolver(kodi).resolve().candidate is None
+
+
+def test_confirmed_ids_leave_no_episode_ids_behind():
+    candidate = _candidate(uniqueid={"imdb": "tt1219024", "tmdb": "1419", "tvdb": "83462"})
+    media = _completed(candidate, Judged({"imdb": "tt1219024"}, confirmed=True))
+    assert (media.show_ids, media.episode_ids) == ({"imdb": "tt1219024"}, {})
+
+
+def test_unconfirmed_ids_keep_the_episodes_own_but_not_a_second_show_id():
+    candidate = _candidate(uniqueid={"tmdb": "62085", "tmdb_show": "7"})
+    media = _completed(candidate, Judged(PUBLISHED))
+    assert (media.show_ids, media.episode_ids) == (PUBLISHED, {"tmdb": "62085"})
+
+
+def test_without_published_ids_a_typed_episode_is_what_kodi_knows():
+    candidate = _candidate(uniqueid={"tmdb": "62085"})
+    assert complete(candidate, Judged()) == candidate.media
+
+
+@pytest.mark.parametrize(
+    ("own", "judged", "ids_from"),
+    [
+        ({"tmdb": "62085"}, Judged(PUBLISHED), "plugin"),
+        ({"tmdb": "62085"}, Judged(), "item"),
+        ({}, Judged(), "none"),
+    ],
+)
+def test_the_log_says_where_the_ids_came_from_never_which(log_lines, own, judged, ids_from):
+    complete(_candidate(uniqueid=own), judged)
+    [line] = [line for line in log_lines if "media.resolved" in line]
+    assert f"ids_from={ids_from}" in line
+    assert not any(value in line for value in ("1419", "tt1219024", "62085", "s3cret"))
+
+
+def test_the_log_says_the_library_gave_the_ids(log_lines):
+    MediaResolver(_kodi()).resolve()
+    assert any("ids_from=library" in line for line in log_lines)
+
+
+def test_show_ids_the_item_names_itself_fill_in_what_was_not_published():
+    candidate = _candidate(uniqueid={"tmdb": "62085", "tmdb_show": "7", "tvdb_show": "555"})
+    media = _completed(candidate, Judged(PUBLISHED))
+    assert (media.show_ids, media.episode_ids) == ({**PUBLISHED, "tvdb": "555"}, {"tmdb": "62085"})
+
+
+# --- a video Kodi played before: Player.GetItem comes back blank ---------------
+
+BLANK = {"item": {"type": "unknown", "title": "", "showtitle": "", "season": -1, "episode": -1, "file": "plugin://x/1"}}
+KNOWN = {
+    "type": "episode",
+    "title": "An episode",
+    "showtitle": "A show",
+    "season": 1,
+    "episode": 2,
+    "year": 2026,
+    "uniqueid": {"tmdb": "1419"},
+}
+
+
+def _played_before(**info):
+    kodi = _kodi(item=BLANK)
+    kodi.video_info = {**KNOWN, **info}
+    return MediaResolver(kodi).resolve()
+
+
+def test_an_episode_played_before_is_read_from_the_player():
+    resolution = _played_before()
+    assert resolution.reason == "ok" and resolution.candidate is not None
+    media = resolution.candidate.media
+    assert (media.title, media.season, media.episode, media.file) == ("A show", 1, 2, "plugin://x/1")
+    assert resolution.candidate.uniqueid == {"tmdb": "1419"}
+
+
+def test_a_film_played_before_is_read_from_the_player():
+    media = _played_before(type="movie", showtitle="", season=-1, episode=-1).media
+    assert media is not None
+    assert (media.media_type, media.title, media.show_ids) == ("movie", "An episode", {"tmdb": "1419"})
+
+
+def test_kodis_generic_video_type_counts_as_unknown():
+    resolution = _played_before(type="video")
+    assert resolution.media is None and resolution.candidate is not None
+    assert not resolution.candidate.typed
+
+
+def test_a_video_the_player_knows_nothing_about_stays_ignored():
+    resolution = _played_before(type="", season=-1, episode=-1)
+    assert (resolution.media, resolution.candidate, resolution.reason) == (None, None, "not_library")
+
+
+def test_player_info_that_cannot_be_read_leaves_the_video_ignored():
+    kodi = _kodi(item=BLANK)
+    kodi.video_info_raises = True
+    assert MediaResolver(kodi).resolve().reason == "not_library"
+
+
+def test_the_player_is_not_asked_about_a_known_item():
+    kodi = _kodi()
+    assert MediaResolver(kodi).resolve().media is not None
+    assert kodi.video_info_calls == 0

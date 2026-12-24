@@ -42,6 +42,57 @@ def test_player_times_converts_seconds_to_milliseconds(runtime):
     assert runtime.player_times() == (30_000, 120_000)
 
 
+def test_a_window_property_is_read_from_the_home_window(runtime, monkeypatch):
+    class Window:
+        def __init__(self, window_id: int) -> None:
+            self.window_id = window_id
+
+        def getProperty(self, key: str) -> str:
+            return f"{self.window_id}:{key}"
+
+    monkeypatch.setattr(runtime._xbmcgui, "Window", Window, raising=False)
+    assert runtime.window_property("script.trakt.ids") == "10000:script.trakt.ids"
+
+
+def test_the_playing_file_is_empty_when_nothing_plays(runtime):
+    runtime._player.getPlayingFile = lambda: "https://cdn/x.mkv"
+    assert runtime.playing_file() == "https://cdn/x.mkv"
+
+    def idle() -> str:
+        raise RuntimeError("Kodi is not playing any file")
+
+    runtime._player.getPlayingFile = idle
+    assert runtime.playing_file() == ""
+
+
+def test_the_players_own_video_info_uses_the_json_rpc_names(runtime):
+    class Tag:
+        def getUniqueID(self, key: str) -> str:
+            return {"tmdb": "1419"}.get(key, "")
+
+    values = {
+        "getIMDBNumber": "tt1219024",
+        "getMediaType": "episode",
+        "getTitle": "An episode",
+        "getTVShowTitle": "A show",
+        "getSeason": 1,
+        "getEpisode": 2,
+        "getYear": 2026,
+    }
+    for name, value in values.items():
+        setattr(Tag, name, lambda self, value=value: value)
+    runtime._player.getVideoInfoTag = Tag
+    assert runtime.player_video_info() == {
+        "type": "episode",
+        "title": "An episode",
+        "showtitle": "A show",
+        "season": 1,
+        "episode": 2,
+        "year": 2026,
+        "uniqueid": {"tmdb": "1419", "unknown": "tt1219024"},
+    }
+
+
 def test_a_negative_position_is_clamped_to_zero():
     """Observed on a real Kodi: getTime() returned -0.028 at the instant onAVStarted fired.
 

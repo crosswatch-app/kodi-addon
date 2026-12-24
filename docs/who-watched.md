@@ -67,6 +67,10 @@ pressed Skip. The stop is sent to CrossWatch once the question is answered or cl
 start, so you are asked once per show. To see, change or forget these answers, use
 [Remembered answers](remembered-answers.md). For a film nothing is remembered.
 
+This also works for an episode another add-on plays from outside the library, when that add-on
+publishes the show's ids. Smart playlists only cover what is in the library. See
+[Episodes played by another add-on](what-is-sent.md#episodes-played-by-another-add-on).
+
 The question is not asked:
 
 - with fewer than two viewers.

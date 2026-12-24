@@ -40,6 +40,12 @@ SHUTDOWN_HTTP_TIMEOUT_SECONDS = 1.0
 SHUTDOWN_DRAIN_SECONDS = 2.5
 # The service loop's wait between ticks, and so the spacing of playback samples.
 TICK_SECONDS = 1.0
+# How long the start of an episode a plugin plays waits for the show's ids. A plugin may publish
+# them just after it hands the video to Kodi (plugin_ids.py).
+PLUGIN_IDS_WAIT_SECONDS = 3.0
+# Kodi moves to the next item before that item's start callback, which waits for the first
+# frame. A file that differs longer than this without a callback is the same playback after all.
+FILE_CHANGE_GRACE_SECONDS = 10.0
 
 DEFAULT_QUEUE_SIZE = 100
 

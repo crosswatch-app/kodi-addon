@@ -30,6 +30,22 @@ is and what the add-on writes there.
 Pairing again after a token change drops finished watches still waiting for delivery, because
 they belong to the old token.
 
+## Episodes from another add-on do not reach every service
+
+The episode shows up in CrossWatch, but MDBList, PunchPlay or a Trakt rating fails, for example
+with error 400 or `missing_ids`. These need the show's ids, and the episode came from a video
+add-on instead of Kodi's library.
+
+Look for the `media.resolved` line of that playback in the [log](#logs):
+
+- `ids_from=plugin`: the show's ids were found and used. Look in CrossWatch for why the service
+  refused them.
+- `ids_from=item` or `ids_from=none`: no usable show ids were found. Usually the add-on playing
+  the episode does not publish them; they can also have come later than three seconds after the
+  start, or look like they belong to something played earlier. Ask that add-on's author to set
+  the `script.trakt.ids` window property before playback starts, or play the episode from Kodi's
+  library. See [What the add-on sends](what-is-sent.md#episodes-played-by-another-add-on).
+
 ## Playback arrives under nobody, or under the wrong person
 
 - The viewer's name must match the name in that person's route "Username whitelist", or, for a

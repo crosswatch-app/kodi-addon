@@ -90,6 +90,12 @@ class FakeKodi:
         self.position_raises = position_raises
         self.duration_raises = duration_raises
         self.info_labels = dict(info_labels or {})
+        self.window_properties: dict[str, str] = {}
+        self.window_property_raises = False
+        self.video_info: dict[str, Any] = {}
+        self.video_info_raises = False
+        self.video_info_calls = 0
+        self.current_file = ""
         self.root = root
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.notifications: list[tuple[str, str]] = []
@@ -132,6 +138,11 @@ class FakeKodi:
     def info_label(self, key: str) -> str:
         return self.info_labels.get(key, "")
 
+    def window_property(self, key: str) -> str:
+        if self.window_property_raises:
+            raise RuntimeError("no window")
+        return self.window_properties.get(key, "")
+
     def translate(self, path: str) -> str:
         return path.replace("special://", f"{self.root}/")
 
@@ -168,6 +179,15 @@ class FakeKodi:
         # Same rule as KodiRuntime: Kodi reports 0.0 for an unknown duration, and the whole
         # optional-percent design rests on that becoming None rather than zero.
         return position, (duration if duration else None)
+
+    def player_video_info(self) -> dict[str, Any]:
+        self.video_info_calls += 1
+        if self.video_info_raises:
+            raise RuntimeError("not playing")
+        return dict(self.video_info)
+
+    def playing_file(self) -> str:
+        return self.current_file if self.playing else ""
 
     def topmost_dialog_id(self) -> int:
         return self.dialog_id
