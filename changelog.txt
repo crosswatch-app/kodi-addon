@@ -1,6 +1,27 @@
 CrossWatch for Kodi Changelog
 =============================
 
+v1.4.0 (2026-12-24)
+-------------------
+New Features:
+  - Episodes another add-on plays, outside Kodi's library, are sent
+    with the show's ids, read from the script.trakt.ids home window
+    property (plugin_ids.py). The start waits up to three seconds
+    for them (PLUGIN_IDS_WAIT_SECONDS). Ids that look left over from
+    an earlier item are ignored. "Who watched" answers can be
+    remembered for these shows. An episode with a season and episode
+    number that is not marked as an episode is reported when show
+    ids were found. media.resolved has a new field, ids_from. (#131)
+
+Bug Fixes:
+  - Fixed: a film or episode from another add-on could be ignored
+    when Kodi had played it before. Player.GetItem returns a blank
+    item for such a path; the player's own video info is used then.
+  - Fixed: when Kodi had already moved to the next video, its
+    position could be counted for the one before it, library videos
+    included. The position is read only while Kodi still plays the
+    file the playback started with (Controller._same_item).
+
 v1.3.3 (2026-12-23)
 -------------------
 Bug Fixes:
