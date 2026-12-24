@@ -409,6 +409,11 @@ def on_reply(
             resets.append(Reset(viewer, cw, fresh))
             vs = replace(vs, full_due=True, fresh=fresh, full_in_progress=False, full_current=False)
         viewers[viewer] = replace(vs, judged=True, run_unknown=False)
+    if not (state.unauthorized or state.no_sync):
+        # Nothing goes out for a viewer CrossWatch does not list, so no success would ever
+        # end its failing run; listed again, it starts a new one.
+        for viewer in viewers.keys() - reply.viewers.keys():
+            viewers[viewer] = replace(viewers[viewer], failing_since=0.0, failed_at=0.0)
     state = replace(state, reply=reply, viewers=viewers)
     if state.start_full_pending and reply.viewers:
         state = replace(request_full(state, reply.viewers), start_full_pending=False)
@@ -746,12 +751,16 @@ def failing_since(state: EngineState, quiet_since: float) -> float | None:
 
     Nothing is sent during playback, so a run goes on only when a request failed after Kodi
     turned quiet, or when nothing will be tried again by itself: CrossWatch refused the token
-    or has no sync, uploads stopped, or the first full was refused and none is due."""
+    or has no sync, uploads stopped, or the first full was refused and none is due. A viewer
+    CrossWatch does not list counts only while it refuses the whole connection: a request
+    already out when the viewer was unlisted can still fail."""
     stopped = state.unauthorized or state.no_sync
+    listed = state.viewers.keys() if stopped or state.reply is None else state.reply.viewers.keys()
     since = [
         vs.failing_since
-        for vs in state.viewers.values()
+        for viewer, vs in state.viewers.items()
         if vs.failing_since
+        and viewer in listed
         and (
             stopped
             or vs.failed_at >= quiet_since
