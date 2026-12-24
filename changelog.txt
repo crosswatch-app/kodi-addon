@@ -1,6 +1,22 @@
 CrossWatch for Kodi Changelog
 =============================
 
+v1.4.1 (2026-12-24)
+-------------------
+Bug Fixes:
+  - Fixed: show ids published for a video that never started could be
+    sent with the next episode, when the add-on playing that one
+    publishes none, so it was reported as the wrong show. The value
+    counts as left over after a failed start, which Kodi reports as
+    a stop without a start, and after two minutes in the property
+    with nothing playing (PLUGIN_IDS_IDLE_SECONDS). The property is
+    now also read while nothing plays.
+  - Fixed: the "Failing for an hour" notification could appear for a
+    viewer CrossWatch no longer lists, although every listed viewer
+    synced. on_reply drops the failing run of an unlisted viewer and
+    plan.failing_since skips it.
+  Both found in the review of xbmc/repo-scripts #3048.
+
 v1.4.0 (2026-12-24)
 -------------------
 New Features:
